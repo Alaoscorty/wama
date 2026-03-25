@@ -1,0 +1,450 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  TextInput,
+  Alert,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  ArrowLeft,
+  MapPin,
+  CreditCard,
+  Wallet,
+  Banknote,
+  ChevronRight,
+  Tag,
+  Check,
+} from 'lucide-react-native';
+import { useTheme } from '@/contexts/ThemeContext';
+import { useCart } from '@/contexts/CartContext';
+import { Colors } from '@/theme';
+import { useRouter } from 'expo-router';
+import { ordersApi } from '@/services/api';
+import { useAuth } from '@/contexts/AuthContext';
+import type { PaymentMethod } from '@/types';
+
+const paymentMethods: { key: PaymentMethod; label: string; icon: typeof Wallet }[] = [
+  { key: 'mobile_money', label: 'Mobile Money', icon: Wallet },
+  { key: 'cash_on_delivery', label: 'Paiement à la livraison', icon: Banknote },
+  { key: 'card', label: 'Carte bancaire', icon: CreditCard },
+];
+
+export default function CheckoutScreen() {
+  const router = useRouter();
+  const { colors } = useTheme();
+  const { user } = useAuth();
+  const { items, subtotal, deliveryFee, serviceFee, total, clearCart } = useCart();
+  const [selectedPayment, setSelectedPayment] = useState<PaymentMethod>('mobile_money');
+  const [promoCode, setPromoCode] = useState('');
+  const [isApplyingPromo, setIsApplyingPromo] = useState(false);
+  const [deliveryAddress, setDeliveryAddress] = useState(user?.address?.street || '');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleApplyPromo = () => {
+    if (!promoCode) return;
+    setIsApplyingPromo(true);
+    setTimeout(() => {
+      setIsApplyingPromo(false);
+      Alert.alert('Code promo', 'Code promo appliqué avec succès !');
+    }, 1000);
+  };
+
+  const handlePlaceOrder = async () => {
+    if (!deliveryAddress) {
+      Alert.alert('Erreur', 'Veuillez entrer une adresse de livraison');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const firstItem = items[0];
+      await ordersApi.create({
+        customerId: user?.id || 'guest',
+        storeId: firstItem?.product.storeId,
+        type: 'classic',
+        status: 'pending',
+        items: items,
+        subtotal,
+        deliveryFee,
+        serviceFee,
+        discount: 0,
+        total,
+        paymentMethod: selectedPayment,
+        paymentStatus: selectedPayment === 'cash_on_delivery' ? 'pending' : 'paid',
+        deliveryAddress: {
+          id: 'addr_' + Date.now(),
+          label: 'Livraison',
+          street: deliveryAddress,
+          city: 'Abidjan',
+          country: "Côte d'Ivoire",
+          latitude: 5.36,
+          longitude: -4.008,
+        },
+        notes: '',
+      });
+
+      clearCart();
+      Alert.alert(
+        'Commande confirmée !',
+        'Votre commande a été passée avec succès.',
+        [{ text: 'OK', onPress: () => router.replace('/customer/orders') }]
+      );
+    } catch {
+      Alert.alert('Erreur', 'Impossible de passer la commande. Veuillez réessayer.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+          <ArrowLeft size={24} color={colors.text} />
+        </TouchableOpacity>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>
+          Validation de la commande
+        </Text>
+        <View style={{ width: 40 }} />
+      </View>
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+      >
+        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={styles.sectionHeader}>
+            <MapPin size={20} color={Colors.wine[500]} />
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              Adresse de livraison
+            </Text>
+          </View>
+          <TextInput
+            style={[
+              styles.addressInput,
+              { backgroundColor: colors.input, borderColor: colors.border, color: colors.text },
+            ]}
+            placeholder="Entrez votre adresse complète"
+            placeholderTextColor={colors.textMuted}
+            value={deliveryAddress}
+            onChangeText={setDeliveryAddress}
+            multiline
+            numberOfLines={2}
+          />
+        </View>
+
+        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={styles.sectionHeader}>
+            <Wallet size={20} color={Colors.wine[500]} />
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              Mode de paiement
+            </Text>
+          </View>
+          {paymentMethods.map((method) => {
+            const Icon = method.icon;
+            const isSelected = selectedPayment === method.key;
+            return (
+              <TouchableOpacity
+                key={method.key}
+                style={[
+                  styles.paymentOption,
+                  isSelected && { backgroundColor: `${Colors.wine[500]}10` },
+                ]}
+                onPress={() => setSelectedPayment(method.key)}
+              >
+                <View style={styles.paymentLeft}>
+                  <View
+                    style={[
+                      styles.paymentIcon,
+                      { backgroundColor: isSelected ? Colors.wine[500] : colors.input },
+                    ]}
+                  >
+                    <Icon size={20} color={isSelected ? '#FFFFFF' : colors.textMuted} />
+                  </View>
+                  <Text
+                    style={[
+                      styles.paymentLabel,
+                      { color: isSelected ? Colors.wine[500] : colors.text },
+                    ]}
+                  >
+                    {method.label}
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.radioButton,
+                    {
+                      borderColor: isSelected ? Colors.wine[500] : colors.border,
+                      backgroundColor: isSelected ? Colors.wine[500] : 'transparent',
+                    },
+                  ]}
+                >
+                  {isSelected && <Check size={14} color="#FFFFFF" />}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={styles.sectionHeader}>
+            <Tag size={20} color={Colors.wine[500]} />
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              Code promo
+            </Text>
+          </View>
+          <View style={styles.promoContainer}>
+            <TextInput
+              style={[
+                styles.promoInput,
+                { backgroundColor: colors.input, borderColor: colors.border, color: colors.text },
+              ]}
+              placeholder="Entrez votre code"
+              placeholderTextColor={colors.textMuted}
+              value={promoCode}
+              onChangeText={setPromoCode}
+              autoCapitalize="characters"
+            />
+            <TouchableOpacity
+              style={[
+                styles.promoButton,
+                { backgroundColor: promoCode ? Colors.wine[500] : colors.textMuted },
+              ]}
+              onPress={handleApplyPromo}
+              disabled={!promoCode || isApplyingPromo}
+            >
+              <Text style={styles.promoButtonText}>
+                {isApplyingPromo ? '...' : 'Appliquer'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 16 }]}>
+            Récapitulatif
+          </Text>
+          <View style={styles.summaryRow}>
+            <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>
+              Sous-total
+            </Text>
+            <Text style={[styles.summaryValue, { color: colors.text }]}>
+              {subtotal.toLocaleString()} FCFA
+            </Text>
+          </View>
+          <View style={styles.summaryRow}>
+            <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>
+              Livraison
+            </Text>
+            <Text style={[styles.summaryValue, { color: colors.text }]}>
+              {deliveryFee.toLocaleString()} FCFA
+            </Text>
+          </View>
+          <View style={styles.summaryRow}>
+            <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>
+              Frais de service
+            </Text>
+            <Text style={[styles.summaryValue, { color: colors.text }]}>
+              {serviceFee.toLocaleString()} FCFA
+            </Text>
+          </View>
+          <View style={[styles.summaryRow, styles.totalRow]}>
+            <Text style={[styles.totalLabel, { color: colors.text }]}>Total</Text>
+            <Text style={[styles.totalValue, { color: Colors.wine[500] }]}>
+              {total.toLocaleString()} FCFA
+            </Text>
+          </View>
+        </View>
+      </ScrollView>
+
+      <View style={[styles.footer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View style={styles.footerTotal}>
+          <Text style={[styles.footerTotalLabel, { color: colors.textSecondary }]}>
+            Total à payer
+          </Text>
+          <Text style={[styles.footerTotalValue, { color: colors.text }]}>
+            {total.toLocaleString()} FCFA
+          </Text>
+        </View>
+        <TouchableOpacity
+          style={[
+            styles.placeOrderButton,
+            { backgroundColor: isSubmitting ? colors.textMuted : Colors.wine[500] },
+          ]}
+          onPress={handlePlaceOrder}
+          disabled={isSubmitting}
+        >
+          <Text style={styles.placeOrderText}>
+            {isSubmitting ? 'Traitement...' : 'Commander'}
+          </Text>
+          <ChevronRight size={20} color="#FFFFFF" />
+        </TouchableOpacity>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  scrollContent: {
+    padding: 16,
+  },
+  section: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 16,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 16,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  addressInput: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    fontSize: 14,
+    textAlignVertical: 'top',
+    minHeight: 60,
+  },
+  paymentOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  paymentLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  paymentIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  paymentLabel: {
+    fontSize: 15,
+    fontWeight: '500',
+  },
+  radioButton: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  promoContainer: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  promoInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 14,
+  },
+  promoButton: {
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+    justifyContent: 'center',
+  },
+  promoButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  summaryLabel: {
+    fontSize: 14,
+  },
+  summaryValue: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  totalRow: {
+    marginTop: 8,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(0,0,0,0.1)',
+  },
+  totalLabel: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  totalValue: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    borderTopWidth: 1,
+    gap: 16,
+  },
+  footerTotal: {
+    flex: 1,
+  },
+  footerTotalLabel: {
+    fontSize: 12,
+  },
+  footerTotalValue: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  placeOrderButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    borderRadius: 12,
+    gap: 8,
+  },
+  placeOrderText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+});

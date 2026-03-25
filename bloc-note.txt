@@ -1,0 +1,204 @@
+Tu es un ingénieur logiciel senior et architecte produit spécialisé dans la création d’applications mobiles scalables pour des startups.
+
+Ta mission est de concevoir et générer une application mobile complète qui combine :
+
+des services de livraison
+une marketplace (plateforme multi-vendeurs)
+un service d’achat à la demande
+Cette application doit être prête pour la production, scalable et optimisée pour les marchés émergents avec une connexion internet faible.
+
+Créer une super application qui permet :
+
+aux clients de commander des produits ou faire des demandes personnalisées
+aux commerçants de s’inscrire et vendre leurs produits
+aux livreurs d’accepter et exécuter les commandes
+à l’administrateur de gérer et monétiser la plateforme
+React Native (Expo) avec TypeScript
+Firebase (Authentication, Firestore, Storage, Cloud Functions)
+Google Maps API (cartes, itinéraires, géolocalisation)
+Expo Location
+Notifications push (Firebase Cloud Messaging)
+Paiement :
+Mobile Money (simulation MTN MoMo / Moov Money)
+Paiement à la livraison
+Intégration Stripe (optionnelle)
+Tu commencera la création par une landing page moderne .
+Palette de couleurs officielle :
+
+Rouge au vin (couleur principale premium) : #722F37
+Jaune pur (couleur principale action) : #FFD700
+Vert pur (couleur secondaire succès) : #048354ff
+Utilisation :
+
+Rouge au vin → header, branding, éléments premium
+Jaune → boutons d’action (Commander, Valider)
+Vert → confirmations, succès, validation
+Mode :
+
+Mode clair
+Mode sombre
+Détection automatique du système
+Gestion globale du thème avec Context API
+UI/UX :
+
+Design moderne style startup internationale
+Cartes arrondies
+Ombres légères
+Animations fluides
+Interface intuitive et rapide
+AUTHENTIFICATION
+Inscription avec numéro de téléphone (OTP)
+Inscription avec email
+Système de connexion sécurisé
+Rôles :
+
+Client
+Commerçant
+Livreur
+Profil :
+
+Nom
+Téléphone
+Photo
+Adresse
+MULTILINGUE
+Français
+Anglais
+Espagnol
+Fonctionnalités :
+
+Détection automatique
+Changement manuel
+Fichiers : /translations/fr.json /translations/en.json /translations/es.json
+CLIENT
+Le client peut :
+
+Parcourir les boutiques
+Voir les produits
+Ajouter au panier
+Commander
+Suivre la commande
+Suivre le livreur en temps réel (GPS)
+Chat + appel
+Noter
+FONCTION CLÉ : Commande personnalisée
+
+Description libre
+Budget
+Envoi aux livreurs
+COMMERÇANT
+Création de boutique
+
+Catégories :
+
+Restaurant
+Vêtements
+Parfums
+Épicerie
+Libre
+Ajout produits
+
+Gestion commandes
+
+Statistiques
+
+Revenus
+
+LIVREUR
+Activer disponibilité
+Voir commandes
+Accepter/refuser
+Navigation GPS
+Livraison
+Peut :
+
+Acheter pour client
+Accepter commandes personnalisées
+Négocier prix
+Dashboard :
+
+Gains
+Historique
+Notes
+COMMANDES
+Classique :
+
+Panier
+Paiement
+Validation
+Personnalisée :
+
+Texte libre
+Budget
+Assignation
+TRACKING
+Carte interactive
+GPS en temps réel
+Statuts :
+En attente
+Acceptée
+En cours
+Livrée
+COMMUNICATION
+Chat temps réel
+Appel
+Notifications
+PAIEMENT
+Mobile Money
+Paiement à la livraison
+Option paiement en ligne
+FONCTIONNALITÉS AVANCÉES
+Recommandations IA
+Mode internet lent :
+images compressées
+cache
+Négociation prix
+Livraison groupée
+Parrainage
+NOTATION
+Livreurs
+Commerçants
+ADMIN
+Gestion utilisateurs
+Validation comptes
+Statistiques
+Revenus
+STRUCTURE
+/app /components /screens /navigation /context /services /hooks /utils /theme /translations
+
+PERFORMANCE
+Chargement rapide
+Optimisation réseau
+Lazy loading
+SÉCURITÉ
+Auth sécurisée
+Règles Firebase
+Gestion rôles
+LIVRABLE
+Code complet
+Explications
+Setup Firebase
+Lancement Expo
+Build APK
+OBJECTIF FINAL
+
+Créer une application moderne, élégante et performante, avec une identité visuelle forte basée sur le rouge au vin, le jaune et le vert, capable de devenir une référence sur son marché.
+
+j'ai l'erreur "Can't perform a React state update on a component that hasn't mounted yet. This indicates that you have a side-effect in your render function that asynchronously later calls tries to update the component. Move this work to useEffect instead.
+
+%o
+
+%s
+
+%s
+ FirebaseError: [code=invalid-argument]: Expected first argument to collection() to be a CollectionReference, a DocumentReference or FirebaseFirestore The above error occurred in the <ContextNavigator> component. React will try to recreate this component tree from scratch using the error boundary you provided, LogBoxStateSubscription." dans mon code et j'aimerais que tu me corrige sa
+
+
+sans casser mon code change moi son design en “iOS Human Interface Guidelines” (UI minimaliste et propre
+Coins arrondis (cards, boutons)
+Espacements bien maîtrisés
+Typographie iOS (style San Francisco)
+Animations fluides
+Effets blur / glassmorphism léger
+Navigation Tab bar + Header iOS
+Couleurs douces et cohérentes)

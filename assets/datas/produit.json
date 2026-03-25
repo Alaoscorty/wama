@@ -1,0 +1,58 @@
+[
+  {
+    "id": "1",
+    "image": "/assets/images/manucure.jpg",
+    "nom": "Produit 1",
+    "description": "Description du produit 1",
+    "prix": 1000
+  },
+  {
+    "id": "2",
+    "image": "/assets/images/pedicure.jpg",
+    "nom": "Produit 2",
+    "description": "Description du produit 2",
+    "prix": 1500
+  },
+  {
+    "id": "3",
+    "image": "/assets/images/pedicure.jpg",
+    "nom": "Produit 3",
+    "description": "Description du produit 2",
+    "prix": 1300
+  },
+  {
+    "id": "4",
+    "image": "/assets/images/pedicure.jpg",
+    "nom": "Produit 4",
+    "description": "Description du produit 2",
+    "prix": 500
+  },
+  {
+    "id": "5",
+    "image": "/assets/images/pedicure.jpg",
+    "nom": "Produit 5",
+    "description": "Description du produit 2",
+    "prix": 5500
+  },
+  {
+    "id": "6",
+    "image": "/assets/images/bijou1.jpg",
+    "nom": "Produit 6",
+    "description": "Description du produit 2",
+    "prix": 4500
+  },
+  {
+    "id": "7",
+    "image": "/assets/images/pedicure.jpg",
+    "nom": "Produit 7",
+    "description": "Description du produit 2",
+    "prix": 8500
+  },
+  {
+    "id": "8",
+    "image": "/assets/images/pedicure.jpg",
+    "nom": "Produit 8",
+    "description": "Description du produit 2",
+    "prix": 1500
+  }
+]

@@ -1,0 +1,82 @@
+[
+  {
+    "_id": "1",
+    "userName": "John Doe",
+    "userAvatar": "https://i.pinimg.com/736x/5b/4c/82/5b4c82e54326643fa1673683d69b4cdf.jpg",
+    "content": "Voici mon premier post sur cette application !",
+    "postImage": "https://via.placeholder.com/600x400",
+    "timestamp": "il y a 2 heures",
+    "likes": 150,
+    "comments": 23,
+    "shares": 5
+  },
+  {
+    "_id": "2",
+    "userName": "Jane Smith",
+    "userAvatar": "https://i.pinimg.com/736x/3a/df/61/3adf61b5946a9e977a66a35261cb5e71.jpg",
+    "content": "Je viens de découvrir ce super projet !",
+    "postImage": "https://via.placeholder.com/600x400",
+    "timestamp": "il y a 2 jour",
+    "likes": "75K",
+    "comments": 10,
+    "shares": 2
+  },
+  {
+    "_id": "3",
+    "userName": "Jane Smith",
+    "userAvatar": "https://i.pinimg.com/736x/32/7b/cd/327bcdd12c05026f4db6549a9c1fe6f6.jpg",
+    "content": "Nouveau projet !",
+    "timestamp": "Quelques instants",
+    "postImage": "https://via.placeholder.com/600x400",
+    "likes": 752,
+    "comments": 10,
+    "shares": 2
+  },
+  {
+    "_id": "4",
+    "userName": "Jane Smith",
+    "userAvatar": "https://i.pinimg.com/736x/1c/d2/1d/1cd21d7b3af785f29fdb4d82a27e1dbb.jpg",
+    "content": "Compter sur de nouvelle produit",
+    "timestamp": "il y a 1 jour",
+    "postImage": "https://via.placeholder.com/600x400",
+    "likes": 1005,
+    "comments": 10,
+    "shares": 2
+  },
+  {
+    "_id": "5",
+    "userName": "Jane Smith",
+    "userAvatar": "https://i.pinimg.com/736x/6b/f6/9f/6bf69fc8e8b5f2ba36b312d4cbf046ac.jpg",
+    
+    "content": "Reconstituée les tâches.",
+    "timestamp": "il y a 1 jour",
+    "postImage": "https://via.placeholder.com/600x400",
+    "likes": 5,
+    "comments": 10,
+    "shares": 2
+  },
+  {
+    "_id": "7",
+    "userName": "Jane Smith",
+    "userAvatar": "https://i.pinimg.com/736x/6b/f6/9f/6bf69fc8e8b5f2ba36b312d4cbf046ac.jpg",
+    
+    "content": "Reconstituée les tâches.",
+    "timestamp": "il y a 1 jour",
+    "postImage": "https://via.placeholder.com/600x400",
+    "likes": 75,
+    "comments": 10,
+    "shares": 2
+  },
+  {
+    "_id": "8",
+    "userName": "Jane Smith",
+    "userAvatar": "https://i.pinimg.com/736x/6b/f6/9f/6bf69fc8e8b5f2ba36b312d4cbf046ac.jpg",
+    
+    "content": "Reconstituée les tâches.",
+    "timestamp": "il y a 1 jour",
+    "postImage": "https://via.placeholder.com/600x400",
+    "likes": 75,
+    "comments": 10,
+    "shares": 2
+  }
+]
