@@ -14,13 +14,14 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": false,
+      "supportsTablet": false
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
-      }
+      },
+      "package": "com.alaoscorty.marketplace"
     },
     "web": {
       "favicon": "./assets/images/favicon.png"
@@ -38,6 +39,14 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "origin": "https://github.com/Alaoscorty/"
+      },
+      "eas": {
+        "projectId": "3c165d0c-aedd-4067-aefb-eefb722723e0"
+      }
     }
   }
 }
