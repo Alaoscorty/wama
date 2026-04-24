@@ -9,18 +9,14 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  ArrowLeft,
-  Camera,
-  Send,
-  MapPin,
-  Tag,
-} from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Colors } from '@/theme';
 import { useRouter } from 'expo-router';
 import { customRequestsApi } from '@/services/api';
 import { useAuth } from '@/contexts/AuthContext';
+import * as ImagePicker from 'expo-image-picker';
+import { Alert } from 'react-native';
 
 const categories = [
   { key: 'food', label: 'Nourriture', icon: '🍽️' },
@@ -40,6 +36,23 @@ export default function CustomRequestScreen() {
   const [selectedCategory, setSelectedCategory] = useState('');
   const [address, setAddress] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [imageUris, setImageUris] = useState<string[]>([]);
+
+  const pickImages = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permission refusée', 'Accès à la galerie requis');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsMultipleSelection: true,
+      quality: 0.8,
+    });
+    if (result.canceled) return;
+    const uris = (result.assets || []).map((a) => a.uri).filter(Boolean);
+    setImageUris(uris.slice(0, 5));
+  };
 
   const handleSubmit = async () => {
     if (!description || !budget || !selectedCategory) {
@@ -53,6 +66,7 @@ export default function CustomRequestScreen() {
           description,
           budget: parseInt(budget, 10),
           category: selectedCategory,
+          images: imageUris as any,
         },
         user?.id || 'guest'
       );
@@ -70,7 +84,7 @@ export default function CustomRequestScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <ArrowLeft size={24} color={colors.text} />
+<Icon name="ArrowLeft" size={24} color={colors.text} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.text }]}>
           Demande personnalisée
@@ -82,10 +96,10 @@ export default function CustomRequestScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        <View style={[styles.infoCard, { backgroundColor: Colors.wine[500] }]}>
+        <View style={[styles.infoCard, { backgroundColor: Colors.blue[500] }]}>
           <Text style={styles.infoTitle}>Comment ça marche ?</Text>
           <Text style={styles.infoText}>
-            Décrivez ce dont vous avez besoin, fixez votre budget et nos livreurs s'occuperont de tout !
+            Décrivez ce dont vous avez besoin, fixez votre budget et nos livreurs s{"'"}occuperont de tout !
           </Text>
         </View>
 
@@ -101,7 +115,7 @@ export default function CustomRequestScreen() {
                   styles.categoryCard,
                   {
                     backgroundColor:
-                      selectedCategory === cat.key ? Colors.wine[500] : colors.card,
+                      selectedCategory === cat.key ? Colors.blue[500] : colors.card,
                     borderColor: colors.border,
                   },
                 ]}
@@ -159,7 +173,7 @@ export default function CustomRequestScreen() {
               { backgroundColor: colors.input, borderColor: colors.border },
             ]}
           >
-            <Tag size={20} color={colors.textMuted} />
+<Icon name="Tag" size={20} color={colors.textMuted} />
             <TextInput
               style={[styles.input, { color: colors.text }]}
               placeholder="Ex: 15000"
@@ -181,7 +195,7 @@ export default function CustomRequestScreen() {
               { backgroundColor: colors.input, borderColor: colors.border },
             ]}
           >
-            <MapPin size={20} color={colors.textMuted} />
+            <Icon name="MapPin" size={20} color={colors.textMuted} />
             <TextInput
               style={[styles.input, { color: colors.text }]}
               placeholder="Ex: Rue des Jardins, Cocody"
@@ -192,16 +206,16 @@ export default function CustomRequestScreen() {
           </View>
         </View>
 
-        <TouchableOpacity style={styles.imageUpload}>
+        <TouchableOpacity style={styles.imageUpload} onPress={pickImages}>
           <View
             style={[
               styles.uploadBox,
               { backgroundColor: colors.card, borderColor: colors.border },
             ]}
           >
-            <Camera size={32} color={colors.textMuted} />
+        <Icon name="Camera" size={32} color={colors.textMuted} />
             <Text style={[styles.uploadText, { color: colors.textSecondary }]}>
-              Ajouter des photos (optionnel)
+              {imageUris.length ? `${imageUris.length} photo(s) sélectionnée(s)` : 'Ajouter des photos (optionnel)'}
             </Text>
           </View>
         </TouchableOpacity>
@@ -220,13 +234,13 @@ export default function CustomRequestScreen() {
           style={[
             styles.submitButton,
             {
-              backgroundColor: isValid ? Colors.wine[500] : colors.textMuted,
+              backgroundColor: isValid ? Colors.blue[500] : colors.textMuted,
             },
           ]}
           onPress={handleSubmit}
           disabled={!isValid || isSubmitting}
         >
-          <Send size={20} color="#FFFFFF" />
+<Icon name="Send" size={20} color="#FFFFFF" />
           <Text style={styles.submitButtonText}>
             {isSubmitting ? 'Envoi...' : 'Envoyer la demande'}
           </Text>

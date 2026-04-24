@@ -5,7 +5,6 @@ import {
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icons';
@@ -26,11 +25,11 @@ export default function CartScreen() {
 
   const renderCartItem = ({ item }: { item: CartItem }) => (
     <View style={[styles.cartItem, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <View style={[styles.itemImage, { backgroundColor: Colors.wine[100] }]} />
+      <View style={[styles.itemImage, { backgroundColor: Colors.blue[100] }]} />
       
       <View style={styles.itemInfo}>
         <Text style={[styles.itemName, { color: colors.text }]}>{item.product.name}</Text>
-        <Text style={[styles.itemPrice, { color: Colors.wine[500] }]}>
+        <Text style={[styles.itemPrice, { color: Colors.blue[500] }]}>
           {item.product.price.toLocaleString()} FCFA
         </Text>
         
@@ -64,15 +63,15 @@ export default function CartScreen() {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={styles.emptyContainer}>
-          <View style={[styles.emptyIcon, { backgroundColor: Colors.wine[100] }]}>
-<Icon name="ShoppingBag" size={48} color={Colors.wine[500]} />
+          <View style={[styles.emptyIcon, { backgroundColor: Colors.blue[100] }]}>
+<Icon name="ShoppingBag" size={48} color={Colors.blue[500]} />
           </View>
           <Text style={[styles.emptyTitle, { color: colors.text }]}>Votre panier est vide</Text>
           <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
             Ajoutez des produits pour commencer
           </Text>
           <TouchableOpacity
-            style={[styles.browseButton, { backgroundColor: Colors.wine[500] }]}
+            style={[styles.browseButton, { backgroundColor: Colors.blue[500] }]}
             onPress={() => router.push('/customer')}
           >
             <Text style={styles.browseButtonText}>Parcourir les boutiques</Text>
@@ -119,13 +118,13 @@ export default function CartScreen() {
         </View>
         <View style={[styles.summaryRow, styles.totalRow]}>
           <Text style={[styles.totalLabel, { color: colors.text }]}>Total</Text>
-          <Text style={[styles.totalValue, { color: Colors.wine[500] }]}>
+          <Text style={[styles.totalValue, { color: Colors.blue[500] }]}>
             {total.toLocaleString()} FCFA
           </Text>
         </View>
 
         <TouchableOpacity
-          style={[styles.checkoutButton, { backgroundColor: Colors.wine[500] }]}
+          style={[styles.checkoutButton, { backgroundColor: Colors.blue[500] }]}
           onPress={() => router.push('/customer/checkout')}
         >
           <Text style={styles.checkoutButtonText}>Passer la commande</Text>

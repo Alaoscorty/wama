@@ -7,37 +7,27 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  User,
-  Star,
-  Package,
-  Clock,
-  Award,
-  Settings,
-  HelpCircle,
-  LogOut,
-  ChevronRight,
-} from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { Colors } from '@/theme';
 import { useRouter } from 'expo-router';
 
 const menuItems = [
-  { icon: Settings, label: 'Paramètres', route: '/driver/settings' },
-  { icon: HelpCircle, label: 'Aide & Support', route: '/driver/help' },
+  { iconName: 'Circle' as const, label: 'Paramètres', route: '/driver/settings' as const },
+  { iconName: 'Info' as const, label: 'Aide & Support', route: '/driver/help' as const },
 ];
 
 const stats = [
-  { label: 'Livraisons', value: '156', icon: Package },
-  { label: 'Note', value: '4.9', icon: Star },
-  { label: 'Heures', value: '320h', icon: Clock },
+  { label: 'Livraisons', value: '156', iconName: 'Package' as const },
+  { label: 'Note', value: '4.9', iconName: 'Star' as const },
+  { label: 'Heures', value: '320h', iconName: 'Clock' as const },
 ];
 
 export default function DriverProfile() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
 
   const handleLogout = async () => {
     await logout();
@@ -47,15 +37,15 @@ export default function DriverProfile() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={[styles.header, { backgroundColor: Colors.wine[500] }]}>
-          <View style={styles.avatar}>
-            <User size={40} color={Colors.wine[500]} />
+        <View style={[styles.header, { backgroundColor: Colors.blue[500] }]}>
+        <View style={styles.avatar}>
+            <Icon name="User" size={40} color={Colors.blue[500]} />
           </View>
-          <Text style={styles.name}>Koffi Yao</Text>
-          <Text style={styles.email}>koffi.yao@email.com</Text>
+          <Text style={styles.name}>{user?.name || 'Livreur'}</Text>
+          <Text style={styles.email}>{user?.email || user?.phone}</Text>
           
           <View style={styles.badge}>
-            <Award size={16} color={Colors.yellow[500]} />
+            <Icon name="Award" size={16} color={Colors.systemGray[500]} />
             <Text style={styles.badgeText}>Livreur Pro</Text>
           </View>
         </View>
@@ -63,17 +53,17 @@ export default function DriverProfile() {
         <View style={styles.content}>
           <View style={styles.statsRow}>
             {stats.map((stat, index) => (
-              <View
-                key={index}
-                style={[styles.statCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-              >
-                <View style={[styles.statIcon, { backgroundColor: Colors.wine[100] }]}>
-                  <stat.icon size={20} color={Colors.wine[500]} />
+                <View
+                  key={index}
+                  style={[styles.statCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                >
+                  <View style={[styles.statIcon, { backgroundColor: Colors.blue[100] }]}>
+                    <Icon name={stat.iconName} size={20} color={Colors.blue[500]} />
+                  </View>
+                  <Text style={[styles.statValue, { color: colors.text }]}>{stat.value}</Text>
+                  <Text style={[styles.statLabel, { color: colors.textSecondary }]}>{stat.label}</Text>
                 </View>
-                <Text style={[styles.statValue, { color: colors.text }]}>{stat.value}</Text>
-                <Text style={[styles.statLabel, { color: colors.textSecondary }]}>{stat.label}</Text>
-              </View>
-            ))}
+              ))}
           </View>
 
           <View style={styles.section}>
@@ -81,19 +71,21 @@ export default function DriverProfile() {
             
             <View style={[styles.menuCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               {menuItems.map((item, index) => (
-                <TouchableOpacity
+              <TouchableOpacity
                   key={item.label}
                   style={[
                     styles.menuItem,
                     index > 0 && styles.menuItemBorder,
                   ]}
-                  onPress={() => router.push(item.route as import('expo-router').RelativePathString)}
+                  onPress={() => {
+                    router.push(item.route as any);
+                  }}
                 >
-                  <View style={[styles.menuIcon, { backgroundColor: Colors.wine[100] }]}>
-                    <item.icon size={20} color={Colors.wine[500]} />
+                  <View style={[styles.menuIcon, { backgroundColor: Colors.blue[100] }]}>
+                    <Icon name={item.iconName} size={20} color={Colors.blue[500]} />
                   </View>
                   <Text style={[styles.menuLabel, { color: colors.text }]}>{item.label}</Text>
-                  <ChevronRight size={20} color={colors.textMuted} />
+                  <Icon name="ChevronRight" size={20} color={colors.textMuted} />
                 </TouchableOpacity>
               ))}
             </View>
@@ -103,7 +95,7 @@ export default function DriverProfile() {
             style={[styles.logoutButton, { borderColor: '#EF4444' }]}
             onPress={handleLogout}
           >
-            <LogOut size={20} color="#EF4444" />
+            <Icon name="LogOut" size={20} color="#EF4444" />
             <Text style={styles.logoutText}>Déconnexion</Text>
           </TouchableOpacity>
 

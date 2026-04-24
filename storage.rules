@@ -1,0 +1,43 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+
+    function isImage() {
+      return request.resource != null
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Profile pictures: `profiles/{uid}.jpg`
+    match /profiles/{uid}.{ext} {
+      allow read: if true;
+      allow write: if signedIn() && (request.auth.uid == uid || isAdmin()) && isImage();
+    }
+
+    // Product photos: `products/{productId}.jpg`
+    // In a stricter setup, gate this by shop ownership via Firestore custom claims.
+    match /products/{productId}.{ext} {
+      allow read: if true;
+      allow write: if signedIn() && isImage();
+    }
+
+    // Custom request photos: `customRequests/{orderId}/{index}.jpg`
+    match /customRequests/{orderId}/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn() && isImage();
+    }
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
+

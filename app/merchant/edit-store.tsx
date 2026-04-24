@@ -10,18 +10,12 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  ArrowLeft,
-  Camera,
-  Clock,
-  MapPin,
-  Phone,
-  Check,
-} from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Colors } from '@/theme';
 import { useRouter } from 'expo-router';
-import { storesApi } from '@/services/api';
+import { storesService } from '@/services/stores';
+import { useAuth } from '@/contexts/AuthContext';
 import type { Store, OpeningHours } from '@/types';
 
 const days = [
@@ -37,19 +31,28 @@ const days = [
 export default function EditStoreScreen() {
   const router = useRouter();
   const { colors } = useTheme();
+  const { user } = useAuth();
   const [store, setStore] = useState<Store | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    loadStore();
-  }, []);
+    if (user) {
+      loadStore();
+    }
+  }, [user]);
 
   const loadStore = async () => {
+    if (!user) return;
     setIsLoading(true);
-    const data = await storesApi.getById('1');
-    setStore(data);
-    setIsLoading(false);
+    try {
+      const data = await storesService.getStoreByOwner(user.id);
+      setStore(data ?? null);
+    } catch (error) {
+      console.error('Load store error:', error);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleUpdateOpeningHours = (day: string, field: 'open' | 'close', value: string) => {
@@ -72,14 +75,18 @@ export default function EditStoreScreen() {
   };
 
   const handleSave = async () => {
-    if (!store) return;
+    if (!store || !store.id) {
+      Alert.alert('Erreur', 'ID boutique manquant');
+      return;
+    }
     setIsSubmitting(true);
     try {
-      await storesApi.update(store.id, store);
+      await storesService.updateStore(store.id, store);
       Alert.alert('Succès', 'Boutique mise à jour avec succès', [
         { text: 'OK', onPress: () => router.back() },
       ]);
     } catch (error) {
+      console.error('Update store error:', error);
       Alert.alert('Erreur', 'Impossible de mettre à jour la boutique');
     } finally {
       setIsSubmitting(false);
@@ -100,7 +107,7 @@ export default function EditStoreScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <ArrowLeft size={24} color={colors.text} />
+          <Icon name="ArrowLeft" size={24} color={colors.text} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.text }]}>
           Modifier la boutique
@@ -110,7 +117,7 @@ export default function EditStoreScreen() {
           onPress={handleSave}
           disabled={isSubmitting}
         >
-          <Check size={24} color={Colors.wine[500]} />
+          <Icon name="Check" size={24} color={Colors.blue[500]} />
         </TouchableOpacity>
       </View>
 
@@ -122,11 +129,11 @@ export default function EditStoreScreen() {
           <View
             style={[
               styles.bannerBox,
-              { backgroundColor: Colors.wine[100], borderColor: Colors.wine[500] },
+              { backgroundColor: Colors.blue[100], borderColor: Colors.blue[500] },
             ]}
           >
-            <Camera size={32} color={Colors.wine[500]} />
-            <Text style={[styles.bannerText, { color: Colors.wine[500] }]}>
+            <Icon name="Camera" size={32} color={Colors.blue[500]} />
+            <Text style={[styles.bannerText, { color: Colors.blue[500] }]}>
               Modifier la bannière
             </Text>
           </View>
@@ -136,10 +143,10 @@ export default function EditStoreScreen() {
           <View
             style={[
               styles.logoBox,
-              { backgroundColor: Colors.wine[100], borderColor: Colors.wine[500] },
+              { backgroundColor: Colors.blue[100], borderColor: Colors.blue[500] },
             ]}
           >
-            <Camera size={24} color={Colors.wine[500]} />
+            <Icon name="Camera" size={24} color={Colors.blue[500]} />
           </View>
         </TouchableOpacity>
 
@@ -179,7 +186,7 @@ export default function EditStoreScreen() {
               Téléphone
             </Text>
             <View style={[styles.inputWithIcon, { backgroundColor: colors.input, borderColor: colors.border }]}>
-              <Phone size={18} color={colors.textMuted} />
+              <Icon name="Phone" size={18} color={colors.textMuted} />
               <TextInput
                 style={[styles.iconInput, { color: colors.text }]}
                 value={store.phone}
@@ -209,7 +216,7 @@ export default function EditStoreScreen() {
             Adresse
           </Text>
           <View style={[styles.inputWithIcon, { backgroundColor: colors.input, borderColor: colors.border }]}>
-            <MapPin size={18} color={colors.textMuted} />
+            <Icon name="MapPin" size={18} color={colors.textMuted} />
             <TextInput
               style={[styles.iconInput, { color: colors.text }]}
               value={store.address.street}
@@ -269,7 +276,7 @@ export default function EditStoreScreen() {
             Temps de livraison estimé
           </Text>
           <View style={[styles.inputWithIcon, { backgroundColor: colors.input, borderColor: colors.border }]}>
-            <Clock size={18} color={colors.textMuted} />
+            <Icon name="Clock" size={18} color={colors.textMuted} />
             <TextInput
               style={[styles.iconInput, { color: colors.text }]}
               value={store.deliveryTime}
@@ -296,7 +303,7 @@ export default function EditStoreScreen() {
 
         <View style={styles.section}>
           <Text style={[styles.label, { color: colors.text, marginBottom: 16 }]}>
-            Horaires d'ouverture
+            Horaires d/ouverture
           </Text>
           {days.map((day) => {
             const hours = store.openingHours[day.key];
@@ -310,7 +317,7 @@ export default function EditStoreScreen() {
                   <Switch
                     value={isOpen}
                     onValueChange={(value) => handleToggleDay(day.key, value)}
-                    trackColor={{ false: colors.border, true: Colors.wine[500] }}
+                    trackColor={{ false: colors.border, true: Colors.blue[500] }}
                     thumbColor="#FFFFFF"
                   />
                 </View>

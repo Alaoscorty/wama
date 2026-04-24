@@ -7,16 +7,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  ArrowLeft,
-  Package,
-  MapPin,
-  Clock,
-  Phone,
-  MessageCircle,
-  Check,
-  Circle,
-} from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Colors } from '@/theme';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -36,20 +27,20 @@ const statusSteps: { status: OrderStatus; label: string }[] = [
 const getStatusColor = (status: OrderStatus): string => {
   switch (status) {
     case 'pending':
-      return Colors.yellow[500];
+      return Colors.systemGray[500];
     case 'confirmed':
     case 'preparing':
     case 'ready':
-      return Colors.wine[400];
+      return Colors.blue[400];
     case 'picked_up':
     case 'in_delivery':
-      return Colors.wine[500];
+      return Colors.blue[500];
     case 'delivered':
       return Colors.green[500];
     case 'cancelled':
       return '#EF4444';
     default:
-      return Colors.gray[400];
+      return Colors.green[400];
   }
 };
 
@@ -92,7 +83,7 @@ export default function OrderDetailsScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <ArrowLeft size={24} color={colors.text} />
+          <Icon name="ArrowLeft" size={24} color={colors.text} />
         </TouchableOpacity>
         <View>
           <Text style={[styles.headerTitle, { color: colors.text }]}>Commande</Text>
@@ -102,9 +93,9 @@ export default function OrderDetailsScreen() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={[styles.statusCard, { backgroundColor: Colors.wine[500] }]}>
+        <View style={[styles.statusCard, { backgroundColor: Colors.blue[500] }]}>
           <View style={styles.statusHeader}>
-            <Package size={24} color="#FFFFFF" />
+            <Icon name="Package" size={24} color="#FFFFFF" />
             <Text style={styles.statusTitle}>
               {order.status === 'delivered'
                 ? 'Commande livrée'
@@ -139,8 +130,8 @@ export default function OrderDetailsScreen() {
                         },
                       ]}
                     >
-                      {isCompleted && <Check size={12} color="#FFFFFF" />}
-                      {!isCompleted && <Circle size={12} color={colors.textMuted} />}
+                      {isCompleted && <Icon name="Check" size={12} color="#FFFFFF" />}
+                      {!isCompleted && <Icon name="Circle" size={12} color={colors.textMuted} />}
                     </View>
                     {index < statusSteps.length - 1 && (
                       <View
@@ -213,7 +204,7 @@ export default function OrderDetailsScreen() {
           )}
           <View style={[styles.detailRow, styles.totalRow]}>
             <Text style={[styles.totalLabel, { color: colors.text }]}>Total</Text>
-            <Text style={[styles.totalValue, { color: Colors.wine[500] }]}>
+            <Text style={[styles.totalValue, { color: Colors.blue[500] }]}>
               {order.total.toLocaleString()} FCFA
             </Text>
           </View>
@@ -222,13 +213,13 @@ export default function OrderDetailsScreen() {
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Adresse de livraison</Text>
           <View style={styles.addressRow}>
-            <MapPin size={18} color={colors.textMuted} />
+            <Icon name="MapPin" size={18} color={colors.textMuted} />
             <Text style={[styles.addressText, { color: colors.textSecondary }]}>
               {order.deliveryAddress.street}, {order.deliveryAddress.city}
             </Text>
           </View>
           <View style={styles.addressRow}>
-            <Clock size={18} color={colors.textMuted} />
+            <Icon name="Clock" size={18} color={colors.textMuted} />
             <Text style={[styles.addressText, { color: colors.textSecondary }]}>
               Livraison estimée: {order.estimatedDeliveryTime?.toLocaleTimeString() || '30-45 min'}
             </Text>
@@ -238,16 +229,17 @@ export default function OrderDetailsScreen() {
         {(order.status === 'in_delivery' || order.status === 'picked_up') && (
           <View style={styles.driverActions}>
             <TouchableOpacity
-              style={[styles.actionButton, { backgroundColor: Colors.wine[500] }]}
+              style={[styles.actionButton, { backgroundColor: Colors.blue[500] }]}
               onPress={() => router.push(`/customer/track/${order.id}`)}
             >
-              <MapPin size={20} color="#FFFFFF" />
+              <Icon name="MapPin" size={20} color="#FFFFFF" />
               <Text style={styles.actionButtonText}>Suivre le livreur</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.actionButton, { backgroundColor: Colors.green[500] }]}
+              onPress={() => router.push(`/customer/chat/${order.id}`)}
             >
-              <MessageCircle size={20} color="#FFFFFF" />
+              <Icon name="MessageCircle" size={20} color="#FFFFFF" />
               <Text style={styles.actionButtonText}>Contacter</Text>
             </TouchableOpacity>
           </View>

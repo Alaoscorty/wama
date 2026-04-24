@@ -1,5 +1,16 @@
 export type UserRole = 'customer' | 'merchant' | 'driver' | 'admin';
 
+export interface WalletTransaction {
+  id: string;
+  userId: string;
+  type: 'deposit' | 'withdraw' | 'commission' | 'payment' | 'refund';
+  amount: number;
+  method: 'momo' | 'stripe' | 'paypal' | 'cash';
+  status: 'pending' | 'completed' | 'failed';
+  reference?: string;
+  date: Date;
+}
+
 export interface User {
   id: string;
   email: string;
@@ -7,10 +18,16 @@ export interface User {
   name: string;
   photoUrl?: string;
   role: UserRole;
+  storeId?: string;
   address?: Address;
   createdAt: Date;
   isVerified: boolean;
+  balance?: number;
+  currency?: 'FCFA';
+  securityQuestions?: string[];
+  securityAnswers?: string[];
 }
+
 
 export interface Address {
   id: string;
@@ -146,6 +163,25 @@ export interface CustomRequest {
 }
 
 export type PaymentMethod = 'mobile_money' | 'cash_on_delivery' | 'card' | 'wallet';
+
+export interface FedaPayTransaction {
+  id: string;
+  amount: number;
+  currency: string;
+  customer: {
+    email: string;
+    firstname: string;
+    lastname: string;
+  };
+  description: string;
+  reference: string;
+  callback_url: string;
+  items?: Array<{
+    name: string;
+    quantity: number;
+    unit_price: number;
+  }>;
+}
 
 export interface Rating {
   id: string;

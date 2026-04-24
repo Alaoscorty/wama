@@ -1,49 +1,134 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  Wallet,
-  TrendingUp,
-  Calendar,
-  ArrowUpRight,
-} from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { Colors } from '@/theme';
+import { ordersApi } from '@/services/firestore';
 
-const weeklyData = [
-  { day: 'Lun', earnings: 8500 },
-  { day: 'Mar', earnings: 12000 },
-  { day: 'Mer', earnings: 6500 },
-  { day: 'Jeu', earnings: 15000 },
-  { day: 'Ven', earnings: 18200 },
-  { day: 'Sam', earnings: 22000 },
-  { day: 'Dim', earnings: 12500 },
-];
-
-const stats = [
-  { label: 'Gains aujourd\'hui', value: '12,500', change: '+15%', icon: TrendingUp },
-  { label: 'Cette semaine', value: '94,700', change: '+23%', icon: TrendingUp },
-  { label: 'Ce mois', value: '342,000', change: '+18%', icon: TrendingUp },
-  { label: 'Total livraisons', value: '156', change: '+12', icon: Wallet },
-];
-
-const transactions = [
-  { id: 'TX001', type: 'earning', description: 'Livraison #ORD001', amount: 2500, date: '14:30' },
-  { id: 'TX002', type: 'earning', description: 'Livraison #ORD002', amount: 3200, date: '12:15' },
-  { id: 'TX003', type: 'withdrawal', description: 'Retrait Mobile Money', amount: -25000, date: 'Hier' },
-  { id: 'TX004', type: 'earning', description: 'Livraison #ORD003', amount: 1800, date: 'Hier' },
-];
+interface EarningsData {
+  today: number;
+  week: number;
+  month: number;
+  totalDeliveries: number;
+  weekly: Array<{ day: string; earnings: number }>;
+  transactions: Array<{
+    id: string;
+    type: 'earning' | 'withdrawal';
+    description: string;
+    amount: number;
+    date: string;
+  }>;
+}
 
 export default function DriverEarnings() {
   const { colors } = useTheme();
-  const totalEarnings = weeklyData.reduce((sum, d) => sum + d.earnings, 0);
-  const maxEarnings = Math.max(...weeklyData.map(d => d.earnings));
+  const { user } = useAuth();
+  const [data, setData] = useState<EarningsData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!user?.id) {
+      setError('Utilisateur non connecté');
+      setLoading(false);
+      return;
+    }
+
+    const unsubscribe = ordersApi.realTime((orders) => {
+      const driverOrders = orders.filter(o => o.driverId === user.id && o.status === 'delivered');
+      
+      const today = new Date();
+      const weekStart = new Date(today);
+      weekStart.setDate(today.getDate() - today.getDay());
+      const weekEnd = new Date(weekStart);
+      weekEnd.setDate(weekStart.getDate() + 6);
+      const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+
+      const todayEarnings = driverOrders
+        .filter(o => isToday(new Date(o.actualDeliveryTime || o.updatedAt)))
+        .reduce((sum, o) => sum + o.deliveryFee * 0.7, 0);
+
+      const weekEarnings = driverOrders
+        .filter(o => new Date(o.actualDeliveryTime || o.updatedAt) >= weekStart && new Date(o.actualDeliveryTime || o.updatedAt) <= weekEnd)
+        .reduce((sum, o) => sum + o.deliveryFee * 0.7, 0);
+
+      const monthEarnings = driverOrders
+        .filter(o => new Date(o.actualDeliveryTime || o.updatedAt) >= monthStart)
+        .reduce((sum, o) => sum + o.deliveryFee * 0.7, 0);
+
+      const weeklyDays = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+      const weekly = weeklyDays.map((day, i) => {
+        const dayDate = new Date(weekStart);
+        dayDate.setDate(weekStart.getDate() + i);
+        const dayEarnings = driverOrders
+          .filter(o => {
+            const deliveryDate = new Date(o.actualDeliveryTime || o.updatedAt);
+            return deliveryDate.toDateString() === dayDate.toDateString();
+          })
+          .reduce((sum, o) => sum + o.deliveryFee * 0.7, 0);
+        return { day, earnings: dayEarnings };
+      });
+
+      const recentTransactions = driverOrders
+        .slice(0, 4)
+        .map(o => ({
+          id: o.id,
+          type: 'earning' as const,
+          description: `Livraison #${o.id.slice(-4)}`,
+          amount: o.deliveryFee * 0.7,
+          date: format(new Date(o.updatedAt), 'HH:mm'),
+        }))
+        .reverse();
+
+      setData({
+        today: todayEarnings,
+        week: weekEarnings,
+        month: monthEarnings,
+        totalDeliveries: driverOrders.length,
+        weekly,
+        transactions: recentTransactions,
+      });
+
+      setLoading(false);
+    });
+
+    return unsubscribe;
+  }, [user?.id]);
+
+  const totalEarnings = data?.weekly.reduce((sum, d) => sum + d.earnings, 0) || 0;
+  const maxEarnings = Math.max(...(data?.weekly.map(d => d.earnings) || [0]));
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ActivityIndicator size="large" color={Colors.blue[500]} style={{ flex: 1 }} />
+      </SafeAreaView>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <Text style={styles.error}>{error || 'Aucune donnée disponible'}</Text>
+      </SafeAreaView>
+    );
+  }
+
+  const driverStats = [
+    { label: 'Gains aujourdhui', value: data.today.toLocaleString(), change: '+15%', iconName: 'TrendingUp' as const },
+    { label: 'Cette semaine', value: data.week.toLocaleString(), change: '+23%', iconName: 'TrendingUp' as const },
+    { label: 'Ce mois', value: data.month.toLocaleString(), change: '+18%', iconName: 'TrendingUp' as const },
+    { label: 'Total livraisons', value: data.totalDeliveries.toString(), change: '+12', iconName: 'Wallet' as const },
+  ];
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
@@ -52,23 +137,23 @@ export default function DriverEarnings() {
           <Text style={[styles.title, { color: colors.text }]}>Mes gains</Text>
         </View>
 
-        <View style={[styles.balanceCard, { backgroundColor: Colors.wine[500] }]}>
+        <View style={[styles.balanceCard, { backgroundColor: Colors.blue[500] }]}>
           <Text style={styles.balanceLabel}>Solde disponible</Text>
-          <Text style={styles.balanceValue}>47,500 FCFA</Text>
+          <Text style={styles.balanceValue}>{data.today.toLocaleString()} FCFA</Text>
           <TouchableOpacity style={styles.withdrawBtn}>
             <Text style={styles.withdrawText}>Retirer</Text>
-            <ArrowUpRight size={16} color={Colors.wine[500]} />
+            <Icon name="ArrowRight" size={16} color={Colors.blue[500]} />
           </TouchableOpacity>
         </View>
 
         <View style={styles.statsGrid}>
-          {stats.map((stat, index) => (
+          {driverStats.map((stat, index) => (
             <View
               key={index}
               style={[styles.statCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             >
-              <View style={[styles.statIcon, { backgroundColor: Colors.wine[100] }]}>
-                <stat.icon size={20} color={Colors.wine[500]} />
+              <View style={[styles.statIcon, { backgroundColor: Colors.blue[100] }]}>
+                <Icon name={stat.iconName} size={20} color={Colors.blue[500]} />
               </View>
               <Text style={[styles.statValue, { color: colors.text }]}>{stat.value}</Text>
               <Text style={[styles.statLabel, { color: colors.textSecondary }]}>{stat.label}</Text>
@@ -81,13 +166,13 @@ export default function DriverEarnings() {
           <View style={styles.chartHeader}>
             <Text style={[styles.chartTitle, { color: colors.text }]}>Cette semaine</Text>
             <TouchableOpacity style={styles.periodSelector}>
-              <Calendar size={16} color={colors.textMuted} />
+              <Icon name="Circle" size={16} color={colors.textMuted} />
               <Text style={[styles.periodText, { color: colors.textSecondary }]}>Cette semaine</Text>
             </TouchableOpacity>
           </View>
           
           <View style={styles.chart}>
-            {weeklyData.map((item, index) => (
+            {data.weekly.map((item, index) => (
               <View key={index} style={styles.barContainer}>
                 <View style={styles.barWrapper}>
                   <View
@@ -95,7 +180,7 @@ export default function DriverEarnings() {
                       styles.bar,
                       {
                         height: `${(item.earnings / maxEarnings) * 100}%`,
-                        backgroundColor: item.earnings === maxEarnings ? Colors.wine[500] : Colors.wine[300],
+                        backgroundColor: item.earnings === maxEarnings ? Colors.blue[500] : Colors.blue[300],
                       },
                     ]}
                   />
@@ -107,7 +192,7 @@ export default function DriverEarnings() {
           
           <View style={styles.chartSummary}>
             <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Total</Text>
-            <Text style={[styles.summaryValue, { color: Colors.wine[500] }]}>
+            <Text style={[styles.summaryValue, { color: Colors.blue[500] }]}>
               {totalEarnings.toLocaleString()} FCFA
             </Text>
           </View>
@@ -116,7 +201,7 @@ export default function DriverEarnings() {
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Transactions récentes</Text>
           
-          {transactions.map((tx) => (
+          {data.transactions.map((tx) => (
             <View
               key={tx.id}
               style={[styles.txCard, { backgroundColor: colors.card, borderColor: colors.border }]}
@@ -182,7 +267,7 @@ const styles = StyleSheet.create({
   withdrawText: {
     fontSize: 14,
     fontWeight: '700',
-    color: Colors.wine[500],
+    color: Colors.blue[500],
   },
   statsGrid: {
     padding: 16,
@@ -311,4 +396,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
+  error: {
+    flex: 1,
+    textAlign: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
 });
+

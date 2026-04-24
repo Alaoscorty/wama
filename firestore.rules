@@ -1,0 +1,176 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isMerchant() {
+      return signedIn() && request.auth.token.role == 'merchant';
+    }
+
+    function isDriver() {
+      return signedIn() && request.auth.token.role == 'driver';
+    }
+
+    function isCustomer() {
+      return signedIn() && request.auth.token.role == 'customer';
+    }
+
+    function shopOwnerOf(shopId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/shops/$(shopId))
+        && get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid;
+    }
+
+    function orderParticipant(orderId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/orders/$(orderId))
+        && (
+          get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid ||
+          get(/databases/$(database)/documents/orders/$(orderId)).data.driverId == request.auth.uid ||
+          isAdmin()
+        );
+    }
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Custom claims (recommended). You can set with Admin SDK.
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+
+    function isSelf(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function isAllowedUserRole(role) {
+      return role in ['customer', 'merchant', 'driver', 'admin'];
+    }
+
+    function userCreateAllowed() {
+      // Prevent self-registration as admin.
+      return request.resource.data.role in ['customer', 'merchant', 'driver'];
+    }
+
+    // ---- Users ----
+    match /users/{userId} {
+      allow get: if isSelf(userId) || isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isSelf(userId)
+        && userCreateAllowed()
+        && request.resource.data.id == userId
+        && request.resource.data.email is string
+        && request.resource.data.phone is string
+        && request.resource.data.name is string
+        && isAllowedUserRole(request.resource.data.role)
+        && request.resource.data.createdAt is timestamp;
+
+      allow update: if isSelf(userId) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ---- Shops (stores) ----
+    match /shops/{shopId} {
+      allow get, list: if true; // public catalog
+      allow create: if signedIn() && (
+        // Merchant can create own shop document with same id (common pattern used in UI fallback)
+        request.auth.uid == shopId ||
+        isAdmin()
+      );
+      allow update, delete: if signedIn() && (
+        // Prefer ownerId-based auth when available, otherwise fallback to id-as-owner
+        isAdmin() ||
+        (resource.data.ownerId is string && resource.data.ownerId == request.auth.uid) ||
+        request.auth.uid == shopId
+      );
+    }
+
+    // ---- Products ----
+    match /products/{productId} {
+      allow get, list: if true;
+      allow create: if signedIn()
+        && (isAdmin() || isMerchant())
+        && request.resource.data.storeId is string
+        && shopOwnerOf(request.resource.data.storeId);
+      allow update, delete: if signedIn()
+        && (isAdmin() || (resource.data.storeId is string && shopOwnerOf(resource.data.storeId)));
+    }
+
+    // ---- Orders ----
+    match /orders/{orderId} {
+      allow create: if signedIn() && request.resource.data.customerId == request.auth.uid;
+      allow get: if signedIn() && (
+        resource.data.customerId == request.auth.uid ||
+        (resource.data.driverId != null && resource.data.driverId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if signedIn();
+      allow update: if signedIn() && (
+        isAdmin() ||
+        resource.data.customerId == request.auth.uid ||
+        (resource.data.driverId != null && resource.data.driverId == request.auth.uid) ||
+        (resource.data.storeId != null && shopOwnerOf(resource.data.storeId))
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ---- Drivers ----
+    match /drivers/{driverId} {
+      allow get: if signedIn() && (request.auth.uid == driverId || isAdmin());
+      allow list: if signedIn();
+      allow create, update: if signedIn() && (request.auth.uid == driverId || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // ---- Messages (chat) ----
+    match /messages/{messageId} {
+      allow create: if signedIn()
+        && request.resource.data.orderId is string
+        && orderParticipant(request.resource.data.orderId);
+      allow get, list: if signedIn() && orderParticipant(resource.data.orderId);
+      allow update: if signedIn(); // mark read
+      allow delete: if isAdmin();
+    }
+
+    match /conversations/{conversationId} {
+      allow create, update: if signedIn()
+        && request.resource.data.orderId is string
+        && orderParticipant(request.resource.data.orderId);
+      allow get, list: if signedIn()
+        && (request.auth.uid in resource.data.participantIds || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    match /driverWarnings/{driverId} {
+      allow get: if signedIn() && (request.auth.uid == driverId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /appConfig/{docId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ---- Notifications ----
+    match /notifications/{notificationId} {
+      allow create: if signedIn(); // created via app for now; recommended: only functions/admin
+      allow get, list: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow update: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow delete: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    // ---- Wallet transactions ----
+    match /wallets/{txId} {
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow get, list: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow update, delete: if isAdmin();
+    }
+
+    // ---- Password reset sessions (server-managed) ----
+    match /passwordResetSessions/{sessionId} {
+      allow read, write: if false;
+    }
+  }
+}
+

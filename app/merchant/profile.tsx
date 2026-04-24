@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,42 +6,117 @@ import {
   ScrollView,
   TouchableOpacity,
   Switch,
+  Alert,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  Store,
-  MapPin,
-  Clock,
-  Phone,
-  Mail,
-  Edit2,
-  LogOut,
-} from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { Colors } from '@/theme';
 import { useRouter } from 'expo-router';
+import { storesApi, ordersApi } from '@/services/api';
+import { uploadProfilePhoto } from '@/services/upload';
+import { Image } from 'react-native';
+import { db } from '@/services/firebase';
+import { doc, onSnapshot } from 'firebase/firestore';
+import * as ImagePicker from 'expo-image-picker';
+import { ActivityIndicator } from 'react-native';
 
 export default function MerchantProfile() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { logout } = useAuth();
-  const [isOpen, setIsOpen] = React.useState(true);
+  const { user, logout, updateUser } = useAuth();
+  const [isEditing, setIsEditing] = useState(false);
+  const [editName, setEditName] = useState(user?.name || '');
+  const [editPhone, setEditPhone] = useState(user?.phone || '');
+  const [store, setStore] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [isOpen, setIsOpen] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [ordersCount, setOrdersCount] = useState(0);
+
+  // Load store data real-time
+  useEffect(() => {
+    if (!user?.id) return;
+
+    const storeId = user.storeId || user.id; // fallback to user id if no store
+    const unsubscribe = onSnapshot(doc(db!, 'shops', storeId), (docSnap) => {
+      setLoading(false);
+      if (docSnap.exists()) {
+        setStore(docSnap.data());
+        setIsOpen(docSnap.data()?.isOpen || true);
+      }
+    });
+    return unsubscribe;
+  }, [user]);
+
+  // Load orders count
+  useEffect(() => {
+    if (!user) return;
+    const loadOrders = async () => {
+      try {
+        const storeOrders = await ordersApi.getByStore(user.storeId || user.id);
+        setOrdersCount(storeOrders.length);
+      } catch (error) {
+        console.error('Erreur chargement commandes:', error);
+      }
+    };
+    loadOrders();
+  }, [user]);
+
+  const handleUploadPhoto = async () => {
+    if (uploading || !user) return;
+    setUploading(true);
+    try {
+      const photoUrl = await uploadProfilePhoto(user.id);
+      await updateUser({ photoUrl });
+      Alert.alert('Succès', 'Photo mise à jour');
+    } catch (error) {
+      Alert.alert('Erreur', 'Échec upload photo');
+    }
+    setUploading(false);
+  };
+
+  const handleToggleOpen = async () => {
+    if (!store || loading) return;
+    try {
+      await storesApi.update(store.id, { isOpen: !isOpen });
+    } catch (error) {
+      Alert.alert('Erreur', 'Impossible de changer statut boutique');
+    }
+  };
 
   const handleLogout = async () => {
     await logout();
     router.replace('/');
   };
 
+  if (loading) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <ActivityIndicator size="large" color={Colors.blue[500]} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={[styles.header, { backgroundColor: Colors.wine[500] }]}>
-          <View style={styles.storeAvatar}>
-            <Store size={40} color={Colors.wine[500]} />
-          </View>
-          <Text style={styles.storeName}>Chez Mama</Text>
-          <Text style={styles.storeType}>Restaurant</Text>
+        <View style={[styles.header, { backgroundColor: Colors.blue[500] }]}>
+          <TouchableOpacity style={styles.storeAvatar} onPress={handleUploadPhoto} disabled={uploading}>
+            {uploading ? (
+              <ActivityIndicator size="small" color="#FFF" />
+            ) : store?.logoUrl || user?.photoUrl ? (
+              <Image source={{ uri: store?.logoUrl || user?.photoUrl }} style={styles.storeAvatarImage} />
+            ) : (
+              <Icon name="Store" size={40} color={Colors.blue[500]} />
+            )}
+          </TouchableOpacity>
+          <Text style={styles.storeName}>{store?.name || user?.name || 'Marchand'}</Text>
+          <Text style={styles.storeType}>{store?.category || user?.role}</Text>
         </View>
 
         <View style={styles.content}>
@@ -49,7 +124,7 @@ export default function MerchantProfile() {
             <Text style={[styles.statusLabel, { color: colors.text }]}>Boutique ouverte</Text>
             <Switch
               value={isOpen}
-              onValueChange={setIsOpen}
+              onValueChange={handleToggleOpen}
               trackColor={{ false: colors.border, true: Colors.green[500] }}
               thumbColor="#FFFFFF"
             />
@@ -57,44 +132,84 @@ export default function MerchantProfile() {
 
           <View style={[styles.infoCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.infoItem}>
-              <MapPin size={20} color={Colors.wine[500]} />
+              <Icon name="MapPin" size={20} color={Colors.blue[500]} />
               <Text style={[styles.infoText, { color: colors.text }]}>
-                Rue des Jardins, Abidjan
+                {store?.address?.street || user?.address?.street || 'Non défini'}, {store?.address?.city || 'Abidjan'}
               </Text>
             </View>
             <View style={styles.infoItem}>
-              <Phone size={20} color={Colors.wine[500]} />
+              <Icon name="Phone" size={20} color={Colors.blue[500]} />
               <Text style={[styles.infoText, { color: colors.text }]}>
-                +225 01 23 45 67 89
+                {store?.phone || user?.phone || 'Non défini'}
               </Text>
             </View>
             <View style={styles.infoItem}>
-              <Mail size={20} color={Colors.wine[500]} />
+              <Icon name="Mail" size={20} color={Colors.blue[500]} />
               <Text style={[styles.infoText, { color: colors.text }]}>
-                contact@chezmama.com
+                {user?.email || 'Non défini'}
               </Text>
             </View>
             <View style={styles.infoItem}>
-              <Clock size={20} color={Colors.wine[500]} />
+              <Icon name="Clock" size={20} color={Colors.blue[500]} />
               <Text style={[styles.infoText, { color: colors.text }]}>
-                08:00 - 22:00
+                {store?.openingHours ? Object.entries(store.openingHours)[0]?.[1]?.open + ' - ' + Object.entries(store.openingHours)[0]?.[1]?.close : 'Horaires non définis'}
+
               </Text>
+            </View>
+            <View style={styles.infoItem}>
+              <Icon name="Package" size={20} color={Colors.green[500]} />
+              <Text style={[styles.infoText, { color: colors.text }]}>{ordersCount} commandes</Text>
             </View>
           </View>
 
           <TouchableOpacity
-            style={[styles.editButton, { backgroundColor: Colors.wine[500] }]}
-            onPress={() => router.push('/merchant/edit-store')}
+            style={[styles.editButton, { backgroundColor: Colors.blue[500] }]}
+            onPress={() => setIsEditing(!isEditing)}
           >
-            <Edit2 size={18} color="#FFFFFF" />
-            <Text style={styles.editButtonText}>Modifier la boutique</Text>
+            <Icon name="Edit2" size={18} color="#FFFFFF" />
+            <Text style={styles.editButtonText}>{isEditing ? 'Annuler' : 'Modifier profil'}</Text>
           </TouchableOpacity>
+
+          {isEditing && (
+            <View style={[styles.editForm, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={styles.inputGroup}>
+                <Text style={[styles.label, { color: colors.text }]}>Nom</Text>
+                <TextInput
+                  style={[styles.input, { color: colors.text, borderColor: colors.border }]}
+                  value={editName}
+                  onChangeText={setEditName}
+                  placeholder="Nom complet"
+                />
+              </View>
+              <View style={styles.inputGroup}>
+                <Text style={[styles.label, { color: colors.text }]}>Téléphone</Text>
+                <TextInput
+                  style={[styles.input, { color: colors.text, borderColor: colors.border }]}
+                  value={editPhone}
+                  onChangeText={setEditPhone}
+                  keyboardType="phone-pad"
+                  placeholder="Téléphone"
+                />
+              </View>
+              <TouchableOpacity
+                style={[styles.saveButton, { backgroundColor: Colors.green[500] }]}
+                onPress={async () => {
+                  if (editName && editPhone) {
+                    await updateUser({ name: editName, phone: editPhone });
+                    setIsEditing(false);
+                  }
+                }}
+              >
+                <Text style={styles.saveButtonText}>Sauvegarder</Text>
+              </TouchableOpacity>
+            </View>
+          )}
 
           <TouchableOpacity
             style={[styles.logoutButton, { borderColor: '#EF4444' }]}
             onPress={handleLogout}
           >
-            <LogOut size={20} color="#EF4444" />
+            <Icon name="LogOut" size={20} color="#EF4444" />
             <Text style={styles.logoutText}>Déconnexion</Text>
           </TouchableOpacity>
         </View>
@@ -122,6 +237,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
+  storeAvatarImage: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+  },
+
   storeName: {
     fontSize: 24,
     fontWeight: '700',
@@ -185,10 +306,42 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     gap: 8,
+    marginBottom: 56,
   },
   logoutText: {
     color: '#EF4444',
     fontSize: 16,
     fontWeight: '600',
+  },
+  editForm: {
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginBottom: 16,
+  },
+  inputGroup: {
+    marginBottom: 16,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  input: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 16,
+  },
+  saveButton: {
+    paddingVertical: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  saveButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
   },
 });

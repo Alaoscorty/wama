@@ -10,11 +10,15 @@ import {
   where,
   orderBy,
   serverTimestamp,
+  onSnapshot,
+  type Unsubscribe,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import type { Store, Product, StoreCategory } from '@/types';
 
-const storesCollection = collection(db, 'stores');
+// NOTE: L'app (UI) lit directement `shops` dans certains écrans (ex: merchant profile).
+// On centralise donc la source de vérité sur `shops`.
+const storesCollection = collection(db, 'shops');
 const productsCollection = collection(db, 'products');
 
 export const storesService = {
@@ -33,7 +37,7 @@ export const storesService = {
   },
 
   getStoreById: async (storeId: string): Promise<Store | null> => {
-    const storeDoc = await getDoc(doc(db, 'stores', storeId));
+    const storeDoc = await getDoc(doc(db, 'shops', storeId));
     if (storeDoc.exists()) {
       return { ...storeDoc.data(), id: storeDoc.id } as Store;
     }
@@ -62,10 +66,25 @@ export const storesService = {
   },
 
   updateStore: async (storeId: string, updates: Partial<Store>): Promise<void> => {
-    await updateDoc(doc(db, 'stores', storeId), {
+    await updateDoc(doc(db, 'shops', storeId), {
       ...updates,
       updatedAt: serverTimestamp(),
     });
+  },
+
+  subscribeStores: (category: StoreCategory | undefined, callback: (stores: Store[]) => void): Unsubscribe => {
+    let q = query(storesCollection, where('isActive', '==', true), orderBy('rating', 'desc'));
+    if (category) {
+      q = query(storesCollection, where('category', '==', category), where('isActive', '==', true));
+    }
+    return onSnapshot(
+      q,
+      (snap) => callback(snap.docs.map((d) => ({ ...(d.data() as any), id: d.id } as Store))),
+      (e) => {
+        console.warn('storesService subscribeStores error:', e);
+        callback([]);
+      }
+    );
   },
 
   getProductsByStore: async (storeId: string): Promise<Product[]> => {
@@ -75,6 +94,21 @@ export const storesService = {
       ...doc.data(),
       id: doc.id,
     })) as Product[];
+  },
+
+  subscribeProductsByStore: (storeId: string, callback: (products: Product[]) => void): Unsubscribe => {
+    const q = query(productsCollection, where('storeId', '==', storeId));
+    return onSnapshot(
+      q,
+      (snapshot) => {
+        const products = snapshot.docs.map((d) => ({ ...(d.data() as any), id: d.id } as Product));
+        callback(products);
+      },
+      (error) => {
+        console.warn('storesService subscribeProductsByStore error:', error);
+        callback([]);
+      }
+    );
   },
 
   getProductById: async (productId: string): Promise<Product | null> => {

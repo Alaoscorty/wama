@@ -1,74 +1,139 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Dimensions,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  TrendingUp,
-  TrendingDown,
-  DollarSign,
-  ShoppingBag,
-  Users,
-  Star,
-} from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { Colors } from '@/theme';
+import { ordersApi, productsApi } from '@/services/firestore';
 
-const { width: _width } = Dimensions.get('window');
-
-const salesData = [
-  { day: 'Lun', value: 45000 },
-  { day: 'Mar', value: 52000 },
-  { day: 'Mer', value: 48000 },
-  { day: 'Jeu', value: 61000 },
-  { day: 'Ven', value: 75000 },
-  { day: 'Sam', value: 82000 },
-  { day: 'Dim', value: 68000 },
-];
-
-const stats = [
-  {
-    label: 'Revenus totaux',
-    value: '431,000',
-    change: '+23%',
-    isPositive: true,
-    icon: DollarSign,
-    color: Colors.green[500],
-  },
-  {
-    label: 'Commandes',
-    value: '89',
-    change: '+15%',
-    isPositive: true,
-    icon: ShoppingBag,
-    color: Colors.wine[500],
-  },
-  {
-    label: 'Clients',
-    value: '234',
-    change: '+8%',
-    isPositive: true,
-    icon: Users,
-    color: Colors.yellow[500],
-  },
-  {
-    label: 'Note moyenne',
-    value: '4.8',
-    change: '-0.1',
-    isPositive: false,
-    icon: Star,
-    color: Colors.wine[400],
-  },
-];
+interface MerchantStats {
+  totalRevenue: number;
+  ordersCount: number;
+  customersCount: number;
+  averageRating: number;
+  weeklySales: Array<{ day: string; value: number }>;
+  averageBasket: number;
+  itemsSold: number;
+  conversionRate: string;
+}
 
 export default function AnalyticsScreen() {
   const { colors } = useTheme();
-  const maxValue = Math.max(...salesData.map(d => d.value));
+  const { user } = useAuth();
+  const [stats, setStats] = useState<MerchantStats | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!user?.id) {
+      setError('Utilisateur non connecté');
+      setLoading(false);
+      return;
+    }
+
+    const unsubscribeOrders = ordersApi.realTime((orders) => {
+      const storeOrders = orders.filter((o: any) => o.storeId === user.id);
+      const storeCustomers = new Set(storeOrders.map((o: any) => o.customerId));
+      const deliveredOrders = storeOrders.filter((o: any) => o.status === 'delivered');
+      
+      const today = new Date();
+      const weekStart = new Date(today);
+      weekStart.setDate(today.getDate() - today.getDay());
+      
+      const weeklyDays = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+      const weeklySales = weeklyDays.map((day, i) => {
+        const dayDate = new Date(weekStart);
+        dayDate.setDate(weekStart.getDate() + i);
+        const daySales = storeOrders
+          .filter((o: any) => {
+            const orderDate = new Date(o.createdAt);
+            return orderDate.toDateString() === dayDate.toDateString();
+          })
+          .reduce((sum: number, o: any) => sum + o.total, 0);
+        return { day, value: daySales };
+      });
+
+      const totalRevenue = storeOrders.reduce((sum: number, o: any) => sum + o.total, 0);
+      const maxWeekly = Math.max(...stats!.weeklySales.map((d) => d.value), 1);
+      const averageBasket = totalRevenue / storeOrders.length || 0;
+      const itemsSold = storeOrders.reduce((sum: number, o: any) => sum + o.items.reduce((s: number, i: any) => s + i.quantity, 0), 0);
+      const conversionRate = ((storeOrders.length / Array.from(storeCustomers).length) * 100).toFixed(0) + '%';
+
+      setStats({
+        totalRevenue,
+        ordersCount: storeOrders.length,
+        customersCount: storeCustomers.size,
+        averageRating: 4.8, // À implémenter avec ratings
+        weeklySales,
+        averageBasket,
+        itemsSold,
+        conversionRate,
+      });
+
+      setLoading(false);
+    });
+
+    return () => unsubscribeOrders();
+  }, [user?.id]);
+
+  if (loading) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={Colors.blue[500]} style={styles.loading} />
+      </SafeAreaView>
+    );
+  }
+
+  if (error || !stats) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <Text style={styles.error}>{error || 'Aucune donnée disponible'}</Text>
+      </SafeAreaView>
+    );
+  }
+
+  const merchantStats = [
+    {
+      label: 'Revenus totaux',
+      value: stats.totalRevenue.toLocaleString(),
+      change: '+23%',
+      isPositive: true,
+      iconName: 'DollarSign' as const,
+      color: Colors.green[500],
+    },
+    {
+      label: 'Commandes',
+      value: stats.ordersCount.toString(),
+      change: '+15%',
+      isPositive: true,
+      iconName: 'ShoppingBag' as const,
+      color: Colors.blue[500],
+    },
+    {
+      label: 'Clients',
+      value: stats.customersCount.toString(),
+      change: '+8%',
+      isPositive: true,
+      iconName: 'Users' as const,
+      color: Colors.systemGray[500],
+    },
+    {
+      label: 'Note moyenne',
+      value: stats.averageRating.toFixed(1),
+      change: '-0.1',
+      isPositive: false,
+      iconName: 'Star' as const,
+      color: Colors.blue[400],
+    },
+  ];
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
@@ -76,7 +141,7 @@ export default function AnalyticsScreen() {
         <View style={styles.header}>
           <Text style={[styles.title, { color: colors.text }]}>Statistiques</Text>
           <View style={styles.periodSelector}>
-            <TouchableOpacity style={[styles.periodBtn, { backgroundColor: Colors.wine[500] }]}>
+            <TouchableOpacity style={[styles.periodBtn, { backgroundColor: Colors.blue[500] }]}>
               <Text style={styles.periodText}>7 jours</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.periodBtn, { backgroundColor: colors.input }]}>
@@ -86,13 +151,13 @@ export default function AnalyticsScreen() {
         </View>
 
         <View style={styles.statsGrid}>
-          {stats.map((stat, index) => (
+          {merchantStats.map((stat, index) => (
             <View
               key={index}
               style={[styles.statCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             >
               <View style={[styles.statIcon, { backgroundColor: `${stat.color}20` }]}>
-                <stat.icon size={20} color={stat.color} />
+                <Icon name={stat.iconName} size={20} color={stat.color} />
               </View>
               <View style={styles.statContent}>
                 <Text style={[styles.statValue, { color: colors.text }]}>{stat.value}</Text>
@@ -100,9 +165,9 @@ export default function AnalyticsScreen() {
               </View>
               <View style={[styles.changeBadge, { backgroundColor: stat.isPositive ? '#DCFCE7' : '#FEE2E2' }]}>
                 {stat.isPositive ? (
-                  <TrendingUp size={12} color={Colors.green[500]} />
+                  <Icon name="TrendingUp" size={12} color={Colors.green[500]} />
                 ) : (
-                  <TrendingDown size={12} color="#EF4444" />
+                  <Icon name="TrendingDown" size={12} color="#EF4444" />
                 )}
                 <Text style={[styles.changeText, { color: stat.isPositive ? Colors.green[500] : '#EF4444' }]}>
                   {stat.change}
@@ -116,15 +181,15 @@ export default function AnalyticsScreen() {
           <Text style={[styles.chartTitle, { color: colors.text }]}>Ventes de la semaine</Text>
           
           <View style={styles.chart}>
-            {salesData.map((item, index) => (
+            {stats.weeklySales.map((item, index) => (
               <View key={index} style={styles.barContainer}>
                 <View style={styles.barWrapper}>
                   <View
                     style={[
                       styles.bar,
                       {
-                        height: `${(item.value / maxValue) * 100}%`,
-                        backgroundColor: item.value === maxValue ? Colors.wine[500] : Colors.wine[300],
+                        height: `${(item.value / Math.max(...stats.weeklySales.map((s) => s.value))) * 100}%`,
+                        backgroundColor: item.value === Math.max(...stats.weeklySales.map((s) => s.value)) ? Colors.blue[500] : Colors.blue[300],
                       },
                     ]}
                   />
@@ -143,15 +208,15 @@ export default function AnalyticsScreen() {
           
           <View style={styles.summaryRow}>
             <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Panier moyen</Text>
-            <Text style={[styles.summaryValue, { color: colors.text }]}>4,845 FCFA</Text>
+            <Text style={[styles.summaryValue, { color: colors.text }]}>{stats.averageBasket.toLocaleString()} FCFA</Text>
           </View>
           <View style={styles.summaryRow}>
             <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Articles vendus</Text>
-            <Text style={[styles.summaryValue, { color: colors.text }]}>156</Text>
+            <Text style={[styles.summaryValue, { color: colors.text }]}>{stats.itemsSold.toLocaleString()}</Text>
           </View>
           <View style={styles.summaryRow}>
             <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Taux de conversion</Text>
-            <Text style={[styles.summaryValue, { color: Colors.green[500] }]}>68%</Text>
+            <Text style={[styles.summaryValue, { color: Colors.green[500] }]}>{stats.conversionRate}</Text>
           </View>
         </View>
       </ScrollView>
@@ -296,5 +361,15 @@ const styles = StyleSheet.create({
   summaryValue: {
     fontSize: 14,
     fontWeight: '600',
+  },
+  loading: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  error: {
+    flex: 1,
+    textAlign: 'center',
+    justifyContent: 'center',
+    padding: 20,
   },
 });

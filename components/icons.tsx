@@ -6,7 +6,10 @@ type IconName =
   | 'ClipboardList' | 'Mail' | 'Lock' | 'Phone' | 'Eye' | 'EyeOff' | 'ArrowLeft' | 'Store' 
   | 'Truck' | 'Minus' | 'Plus' | 'Trash2' | 'ArrowRight' | 'Check' | 'X' | 'Star' 
   | 'Navigation' | 'MessageCircle' | 'Clock' | 'Filter' | 'Tag' | 'MoreHorizontal'
-  | 'ChevronRight' | 'Info' | 'Circle' | 'Edit2';
+  | 'ChevronRight' | 'Info' | 'Circle' | 'Edit2' | 'Edit' | 'HelpCircle' | 'AlertCircle'
+  | 'Camera' | 'Send' | 'Heart' | 'Share2' | 'LogOut' | 'Moon' | 'Globe' | 'Award' | 'Power' 
+  | 'TrendingUp' | 'TrendingDown' | 'DollarSign' | 'Users' 
+  | 'Sparkles' | 'Database';
 
 const iconMap: Record<IconName, any> = {
   Home: 'home-outline',
@@ -43,6 +46,29 @@ const iconMap: Record<IconName, any> = {
   Info: 'information-circle-outline',
   Circle: 'radio-button-off-outline',
   Edit2: 'create-outline',
+  Edit: 'pencil-outline',
+  HelpCircle: 'help-circle-outline',
+  AlertCircle: 'alert-circle-outline',
+  Camera: 'camera-outline',
+  Send: 'send-outline',
+  Heart: 'heart-outline',
+  Share2: 'share-social-outline',
+  LogOut: 'log-out-outline',
+  Moon: 'moon-outline',
+  Globe: 'globe-outline',
+  Award: 'trophy-outline',
+  Power: 'power-outline',
+  TrendingUp: 'trending-up-outline',
+  TrendingDown: 'trending-down-outline',
+  DollarSign: 'cash-outline',
+  Users: 'people-outline',
+  ShoppingCart: 'cart-outline',
+  Smartphone: 'phone-portrait-outline',
+  Pill: 'medkit-outline',
+  Utensils: 'restaurant-outline',
+  Shirt: 'shirt-outline',
+  Sparkles: 'sparkles-outline',
+  Database: 'server-outline',
 };
 
 interface IconProps {

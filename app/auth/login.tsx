@@ -8,6 +8,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Image,
   Animated,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -28,14 +29,33 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [otp, setOtp] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [phonePassword, setPhonePassword] = useState('');
+  const [showEmailPassword, setShowEmailPassword] = useState(false);
+  const [showPhonePassword, setShowPhonePassword] = useState(false);
   const [selectedRole, setSelectedRole] = useState<UserRole>('customer');
-  const [showOtpInput, setShowOtpInput] = useState(false);
+  const [showPasswordInput, setShowPasswordInput] = useState(false);
   const [error, setError] = useState('');
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
+  const lockAnim = useRef(new Animated.Value(0)).current;
+
+useEffect(() => {
+  Animated.loop(
+    Animated.sequence([
+      Animated.timing(lockAnim, {
+        toValue: 1,
+        duration: 800,
+        useNativeDriver: true,
+      }),
+      Animated.timing(lockAnim, {
+        toValue: 0,
+        duration: 800,
+        useNativeDriver: true,
+      }),
+    ])
+  ).start();
+}, []);
 
   useEffect(() => {
     Animated.parallel([
@@ -60,39 +80,44 @@ export default function LoginScreen() {
         setError('Veuillez remplir tous les champs');
         return;
       }
-      const success = await login(email, password, selectedRole);
+      const success = await login(email, password);
       if (success) {
-        router.replace(`/${selectedRole}` as '/customer' | '/driver' | '/merchant');
+        router.replace(`/${selectedRole}` as any);
       } else {
         setError('Email ou mot de passe incorrect');
       }
     } else {
-      if (!showOtpInput) {
+      if (!showPasswordInput) {
         if (!phone) {
           setError('Veuillez entrer votre numéro de téléphone');
           return;
         }
-        setShowOtpInput(true);
+        setShowPasswordInput(true);
       } else {
-        if (!otp) {
-          setError('Veuillez entrer le code OTP');
+        if (!phonePassword) {
+          setError('Veuillez entrer votre mot de passe');
           return;
         }
-        const success = await loginWithPhone(phone, otp);
+        const success = await loginWithPhone(phone, phonePassword);
         if (success) {
-          router.replace(`/${selectedRole}` as '/customer' | '/driver' | '/merchant');
+          router.replace(`/${selectedRole}` as any);
         } else {
-          setError('Code OTP invalide (essayez 123456)');
+          setError('Mot de passe incorrect');
         }
       }
     }
   };
 
-const roles: { key: UserRole; iconName: string; label: string }[] = [
+const roles = [
     { key: 'customer', iconName: 'User', label: t('auth.roles.customer') || 'Client' },
     { key: 'merchant', iconName: 'Store', label: t('auth.roles.merchant') || 'Marchand' },
     { key: 'driver', iconName: 'Truck', label: t('auth.roles.driver') || 'Livreur' },
   ];
+
+  const lockScale = lockAnim.interpolate({
+  inputRange: [0, 1],
+  outputRange: [1, 1.2],
+});
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
@@ -122,7 +147,11 @@ const roles: { key: UserRole; iconName: string; label: string }[] = [
           >
             <View style={styles.logoContainer}>
               <View style={styles.logoCircle}>
-                <Text style={styles.logoText}>W</Text>
+                <Image
+                  source={require('@/assets/images/logoo.png')}
+                  style={styles.logoImage}
+                  resizeMode="contain"
+                />
               </View>
             </View>
             <Text style={[styles.title, { color: colors.text }]}>
@@ -144,7 +173,7 @@ const roles: { key: UserRole; iconName: string; label: string }[] = [
                     borderColor: selectedRole === role.key ? colors.primary : colors.border,
                   },
                 ]}
-                onPress={() => setSelectedRole(role.key)}
+                onPress={() => setSelectedRole(role.key as UserRole)}
               >
                 <Icon 
                   name={role.iconName as any}
@@ -170,7 +199,7 @@ const roles: { key: UserRole; iconName: string; label: string }[] = [
               style={[styles.tab, activeTab === 'email' && styles.activeTab]}
               onPress={() => {
                 setActiveTab('email');
-                setShowOtpInput(false);
+                setShowPasswordInput(false);
                 setError('');
               }}
             >
@@ -240,10 +269,10 @@ const roles: { key: UserRole; iconName: string; label: string }[] = [
                   placeholderTextColor={colors.textMuted}
                   value={password}
                   onChangeText={setPassword}
-                  secureTextEntry={!showPassword}
+                  secureTextEntry={!showEmailPassword}
                 />
-                <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                  {showPassword ? (
+                <TouchableOpacity onPress={() => setShowEmailPassword(!showEmailPassword)}>
+                  {showEmailPassword ? (
                     <Icon name="EyeOff" size={20} color={colors.textMuted} />
                   ) : (
                     <Icon name="Eye" size={20} color={colors.textMuted} />
@@ -251,7 +280,7 @@ const roles: { key: UserRole; iconName: string; label: string }[] = [
                 </TouchableOpacity>
               </View>
 
-              <TouchableOpacity>
+              <TouchableOpacity onPress={() => router.push('/auth/forgot-password')}>
                 <Text style={[styles.forgotPassword, { color: colors.primary }]}>
                   {t('auth.forgotPassword') || 'Mot de passe oublié ?'}
                 </Text>
@@ -276,31 +305,29 @@ const roles: { key: UserRole; iconName: string; label: string }[] = [
                   value={phone}
                   onChangeText={setPhone}
                   keyboardType="phone-pad"
-                  editable={!showOtpInput}
+                  editable={!showPasswordInput}
                 />
               </View>
 
-              {showOtpInput && (
+              {showPasswordInput && (
                 <View style={[styles.inputContainer, { backgroundColor: colors.input, borderColor: colors.border }]}>
                   <Icon name="Lock" size={20} color={colors.textMuted} />
                   <TextInput
                     style={[styles.input, { color: colors.text }]}
-                    placeholder={t('auth.otpPlaceholder') || 'Code OTP'}
+                    placeholder="Mot de passe"
                     placeholderTextColor={colors.textMuted}
-                    value={otp}
-                    onChangeText={setOtp}
-                    keyboardType="number-pad"
-                    maxLength={6}
+                    value={phonePassword}
+                    onChangeText={setPhonePassword}
+                    secureTextEntry={!showPhonePassword}
                   />
+                  <TouchableOpacity onPress={() => setShowPhonePassword(!showPhonePassword)}>
+                    {showPhonePassword ? (
+                      <Icon name="EyeOff" size={20} color={colors.textMuted} />
+                    ) : (
+                      <Icon name="Eye" size={20} color={colors.textMuted} />
+                    )}
+                  </TouchableOpacity>
                 </View>
-              )}
-
-              {showOtpInput && (
-                <TouchableOpacity onPress={() => setShowOtpInput(false)}>
-                  <Text style={[styles.resendCode, { color: colors.primary }]}>
-                    {t('auth.resendCode') || 'Renvoyer le code'}
-                  </Text>
-                </TouchableOpacity>
               )}
             </Animated.View>
           )}
@@ -325,10 +352,29 @@ const roles: { key: UserRole; iconName: string; label: string }[] = [
             </Text>
             <TouchableOpacity onPress={() => router.push('/auth/register')}>
               <Text style={[styles.registerLink, { color: colors.warning || '#FF9500' }]}>
-                {t('auth.register') || 'S\'inscrire'}
+                {t('auth.register') || "S'inscrire"}
               </Text>
             </TouchableOpacity>
           </View>
+
+          <Animated.View
+            style={[
+              styles.adminContainer,
+              {
+                transform: [{ scale: lockScale }],
+              },
+            ]}
+          >
+            <TouchableOpacity
+              style={[styles.adminButton, { borderColor: colors.primary }]}
+              onPress={() => router.push('/auth/login-admin')}
+            >
+              <Icon name="Lock" size={20} color={colors.primary} />
+              <Text style={[styles.adminText, { color: colors.primary }]}>
+                Accès administrateur
+              </Text>
+            </TouchableOpacity>
+          </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -363,10 +409,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  logoText: {
-    fontSize: 36,
-    fontWeight: '800',
-    color: '#FFFFFF',
+  logoImage: {
+    width: 40,
+    height: 40,
   },
   title: {
     fontSize: 28,
@@ -486,5 +531,23 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
-});
+  adminContainer: {
+  alignItems: 'center',
+  marginTop: 40,
+},
 
+adminButton: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: 8,
+  paddingVertical: 10,
+  paddingHorizontal: 16,
+  borderRadius: 20,
+  borderWidth: 1.5,
+},
+
+adminText: {
+  fontSize: 13,
+  fontWeight: '600',
+},
+});

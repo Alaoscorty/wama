@@ -7,40 +7,35 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  ArrowLeft,
-  MapPin,
-  Phone,
-  MessageCircle,
-  Package,
-  Check,
-  Clock,
-  Navigation,
-  Star,
-} from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Colors } from '@/theme';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useOrder } from '@/hooks/useOrders';
 import { ordersService } from '@/services/orders';
-import type { Order, OrderStatus } from '@/types';
+import { driversService } from '@/services/drivers';
+import { usersApi } from '@/services/firestore';
+import type { Driver, Order, OrderStatus, User } from '@/types';
 
-const statusSteps: { status: OrderStatus; label: string; icon: typeof Package }[] = [
-  { status: 'pending', label: 'Commande reçue', icon: Package },
-  { status: 'confirmed', label: 'Confirmée', icon: Check },
-  { status: 'preparing', label: 'En préparation', icon: Clock },
-  { status: 'ready', label: 'Prête', icon: Package },
-  { status: 'picked_up', label: 'Récupérée', icon: Navigation },
-  { status: 'in_delivery', label: 'En livraison', icon: Navigation },
-  { status: 'delivered', label: 'Livrée', icon: Check },
+const statusSteps: { status: OrderStatus; label: string; iconName: 'Package' | 'Check' | 'Clock' | 'Navigation' }[] = [
+  { status: 'pending', label: 'Commande reçue', iconName: 'Package' },
+  { status: 'confirmed', label: 'Confirmée', iconName: 'Check' },
+  { status: 'preparing', label: 'En préparation', iconName: 'Clock' },
+  { status: 'ready', label: 'Prête', iconName: 'Package' },
+  { status: 'picked_up', label: 'Récupérée', iconName: 'Navigation' },
+  { status: 'in_delivery', label: 'En livraison', iconName: 'Navigation' },
+  { status: 'delivered', label: 'Livrée', iconName: 'Check' },
 ];
 
 export default function OrderTrackingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const orderId = id || '';
   const router = useRouter();
   const { colors } = useTheme();
   const { data: order, isLoading } = useOrder(id);
   const [liveOrder, setLiveOrder] = useState<Order | null>(null);
+  const [driver, setDriver] = useState<Driver | null>(null);
+  const [driverUser, setDriverUser] = useState<User | null>(null);
 
   useEffect(() => {
     if (id) {
@@ -51,7 +46,26 @@ export default function OrderTrackingScreen() {
     }
   }, [id]);
 
+  useEffect(() => {
+    const currentOrder = liveOrder || order;
+    if (!currentOrder?.driverId) {
+      setDriver(null);
+      setDriverUser(null);
+      return;
+    }
+
+    const unsub = driversService.subscribeToDriver(currentOrder.driverId, setDriver);
+    usersApi
+      .getById(currentOrder.driverId)
+      .then(setDriverUser)
+      .catch((e) => console.warn('Load driver user failed:', e));
+    return () => unsub();
+  }, [liveOrder, order]);
+
   const currentOrder = liveOrder || order;
+  const driverName = driverUser?.name || 'Livreur';
+  const driverInitial = (driverName?.trim()?.[0] || 'L').toUpperCase();
+  const driverRating = typeof driver?.rating === 'number' ? driver.rating : null;
 
   const getStatusIndex = (status: OrderStatus) => {
     return statusSteps.findIndex((step) => step.status === status);
@@ -72,7 +86,7 @@ export default function OrderTrackingScreen() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()}>
-          <ArrowLeft size={24} color={colors.text} />
+          <Icon name="ArrowLeft" size={24} color={colors.text} />
         </TouchableOpacity>
         <View>
           <Text style={[styles.headerTitle, { color: colors.text }]}>Commande #{id.slice(-6)}</Text>
@@ -85,7 +99,7 @@ export default function OrderTrackingScreen() {
 
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Status Card */}
-        <View style={[styles.statusCard, { backgroundColor: Colors.wine[500] }]}>
+        <View style={[styles.statusCard, { backgroundColor: Colors.blue[500] }]}>
           <Text style={styles.statusTitle}>
             {currentOrder.status === 'delivered'
               ? 'Commande livrée !'
@@ -103,7 +117,6 @@ export default function OrderTrackingScreen() {
         {/* Progress Steps */}
         <View style={[styles.progressCard, { backgroundColor: colors.card }]}>
           {statusSteps.map((step, index) => {
-            const Icon = step.icon;
             const isCompleted = index <= currentStatusIndex;
             const isCurrent = index === currentStatusIndex;
 
@@ -121,6 +134,7 @@ export default function OrderTrackingScreen() {
                     ]}
                   >
                     <Icon
+                      name={step.iconName}
                       size={18}
                       color={isCompleted ? '#FFFFFF' : colors.textMuted}
                     />
@@ -169,19 +183,19 @@ export default function OrderTrackingScreen() {
               Votre livreur
             </Text>
             <View style={styles.driverInfo}>
-              <View style={[styles.driverAvatar, { backgroundColor: Colors.wine[100] }]}>
-                <Text style={[styles.driverInitial, { color: Colors.wine[500] }]}>
-                  K
+              <View style={[styles.driverAvatar, { backgroundColor: Colors.blue[100] }]}>
+                <Text style={[styles.driverInitial, { color: Colors.blue[500] }]}>
+                  {driverInitial}
                 </Text>
               </View>
               <View style={styles.driverDetails}>
                 <Text style={[styles.driverName, { color: colors.text }]}>
-                  Koffi Yao
+                  {driverName}
                 </Text>
                 <View style={styles.driverRating}>
-                  <Star size={14} fill={Colors.yellow[500]} color={Colors.yellow[500]} />
+                  <Icon name="Star" size={14} color={Colors.systemGray[500]} />
                   <Text style={[styles.ratingText, { color: colors.textSecondary }]}>
-                    4.9
+                    {driverRating?.toFixed(1) || '—'}
                   </Text>
                 </View>
               </View>
@@ -189,13 +203,13 @@ export default function OrderTrackingScreen() {
                 <TouchableOpacity
                   style={[styles.actionBtn, { backgroundColor: Colors.green[500] }]}
                 >
-                  <Phone size={20} color="#FFFFFF" />
+                  <Icon name="Phone" size={20} color="#FFFFFF" />
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.actionBtn, { backgroundColor: Colors.wine[500] }]}
-                  onPress={() => {}}
+                  style={[styles.actionBtn, { backgroundColor: Colors.blue[500] }]}
+                  onPress={() => router.push(`/customer/chat/${orderId}`)}
                 >
-                  <MessageCircle size={20} color="#FFFFFF" />
+                  <Icon name="MessageCircle" size={20} color="#FFFFFF" />
                 </TouchableOpacity>
               </View>
             </View>
@@ -223,7 +237,7 @@ export default function OrderTrackingScreen() {
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
           <View style={styles.totalRow}>
             <Text style={[styles.totalLabel, { color: colors.text }]}>Total</Text>
-            <Text style={[styles.totalValue, { color: Colors.wine[500] }]}>
+            <Text style={[styles.totalValue, { color: Colors.blue[500] }]}>
               {currentOrder.total.toLocaleString()} FCFA
             </Text>
           </View>
@@ -235,7 +249,7 @@ export default function OrderTrackingScreen() {
             Adresse de livraison
           </Text>
           <View style={styles.addressRow}>
-            <MapPin size={20} color={Colors.wine[500]} />
+            <Icon name="MapPin" size={20} color={Colors.blue[500]} />
             <Text style={[styles.addressText, { color: colors.textSecondary }]}>
               {currentOrder.deliveryAddress.street},{' '}
               {currentOrder.deliveryAddress.city}
@@ -248,10 +262,10 @@ export default function OrderTrackingScreen() {
       {currentOrder.status === 'delivered' && (
         <View style={[styles.footer, { backgroundColor: colors.card }]}>
           <TouchableOpacity
-            style={[styles.rateBtn, { backgroundColor: Colors.yellow[500] }]}
+            style={[styles.rateBtn, { backgroundColor: Colors.systemGray[500] }]}
           >
-            <Star size={20} color={Colors.wine[500]} />
-            <Text style={[styles.rateText, { color: Colors.wine[500] }]}>
+            <Icon name="Star" size={20} color={Colors.blue[500]} />
+            <Text style={[styles.rateText, { color: Colors.blue[500] }]}>
               Noter la commande
             </Text>
           </TouchableOpacity>

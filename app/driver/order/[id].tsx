@@ -8,17 +8,7 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  ArrowLeft,
-  Package,
-  MapPin,
-  Phone,
-  Navigation,
-  Check,
-  Clock,
-  Store,
-  User,
-} from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Colors } from '@/theme';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -107,7 +97,7 @@ export default function DriverOrderDetailsScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <ArrowLeft size={24} color={colors.text} />
+          <Icon name="ArrowLeft" size={24} color={colors.text} />
         </TouchableOpacity>
         <View>
           <Text style={[styles.headerTitle, { color: colors.text }]}>
@@ -132,8 +122,8 @@ export default function DriverOrderDetailsScreen() {
             Chez le commerçant
           </Text>
           <View style={styles.locationRow}>
-            <View style={[styles.iconContainer, { backgroundColor: Colors.yellow[100] }]}>
-              <Store size={20} color={Colors.yellow[500]} />
+            <View style={[styles.iconContainer, { backgroundColor: Colors.systemGray[100] }]}>
+              <Icon name="Store" size={20} color={Colors.systemGray[500]} />
             </View>
             <View style={styles.locationInfo}>
               <Text style={[styles.locationName, { color: colors.text }]}>
@@ -143,13 +133,13 @@ export default function DriverOrderDetailsScreen() {
                 {order.pickupAddress?.street || 'Rue des Jardins, Abidjan'}
               </Text>
             </View>
-            <TouchableOpacity style={[styles.actionBtn, { backgroundColor: Colors.yellow[500] }]}>
-              <Navigation size={18} color="#FFFFFF" />
+            <TouchableOpacity style={[styles.actionBtn, { backgroundColor: Colors.systemGray[500] }]}>
+              <Icon name="Navigation" size={18} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
           <View style={styles.contactRow}>
-            <TouchableOpacity style={[styles.contactBtn, { backgroundColor: Colors.wine[500] }]}>
-              <Phone size={16} color="#FFFFFF" />
+            <TouchableOpacity style={[styles.contactBtn, { backgroundColor: Colors.blue[500] }]}>
+              <Icon name="Phone" size={16} color="#FFFFFF" />
               <Text style={styles.contactBtnText}>Appeler</Text>
             </TouchableOpacity>
           </View>
@@ -161,7 +151,7 @@ export default function DriverOrderDetailsScreen() {
           </Text>
           <View style={styles.locationRow}>
             <View style={[styles.iconContainer, { backgroundColor: Colors.green[100] }]}>
-              <User size={20} color={Colors.green[500]} />
+              <Icon name="User" size={20} color={Colors.green[500]} />
             </View>
             <View style={styles.locationInfo}>
               <Text style={[styles.locationName, { color: colors.text }]}>
@@ -172,12 +162,12 @@ export default function DriverOrderDetailsScreen() {
               </Text>
             </View>
             <TouchableOpacity style={[styles.actionBtn, { backgroundColor: Colors.green[500] }]}>
-              <Navigation size={18} color="#FFFFFF" />
+              <Icon name="Navigation" size={18} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
           <View style={styles.contactRow}>
-            <TouchableOpacity style={[styles.contactBtn, { backgroundColor: Colors.wine[500] }]}>
-              <Phone size={16} color="#FFFFFF" />
+            <TouchableOpacity style={[styles.contactBtn, { backgroundColor: Colors.blue[500] }]}>
+              <Icon name="Phone" size={16} color="#FFFFFF" />
               <Text style={styles.contactBtnText}>Appeler client</Text>
             </TouchableOpacity>
           </View>
@@ -206,7 +196,7 @@ export default function DriverOrderDetailsScreen() {
               <Text style={[styles.customRequestDesc, { color: colors.textSecondary }]}>
                 {order.customRequest.description}
               </Text>
-              <Text style={[styles.customRequestBudget, { color: Colors.wine[500] }]}>
+              <Text style={[styles.customRequestBudget, { color: Colors.blue[500] }]}>
                 Budget max: {order.customRequest.budget.toLocaleString()} FCFA
               </Text>
             </View>
@@ -235,7 +225,7 @@ export default function DriverOrderDetailsScreen() {
             <Text style={[styles.paymentLabel, { color: colors.textSecondary }]}>
               À collecter
             </Text>
-            <Text style={[styles.paymentValue, { color: Colors.wine[500] }]}>
+            <Text style={[styles.paymentValue, { color: Colors.blue[500] }]}>
               {order.paymentMethod === 'cash_on_delivery'
                 ? `${order.total.toLocaleString()} FCFA`
                 : '0 FCFA'}
@@ -257,10 +247,10 @@ export default function DriverOrderDetailsScreen() {
         {nextStatus && (
           <View style={styles.actionsContainer}>
             <TouchableOpacity
-              style={[styles.actionButton, { backgroundColor: Colors.wine[500] }]}
+              style={[styles.actionButton, { backgroundColor: Colors.blue[500] }]}
               onPress={() => handleUpdateStatus(nextStatus)}
             >
-              <Check size={24} color="#FFFFFF" />
+              <Icon name="Check" size={24} color="#FFFFFF" />
               <Text style={styles.actionButtonText}>
                 {getActionLabel(nextStatus)}
               </Text>
@@ -398,7 +388,7 @@ const styles = StyleSheet.create({
   },
   customRequestBox: {
     padding: 12,
-    backgroundColor: Colors.wine[50],
+    backgroundColor: Colors.blue[50],
     borderRadius: 8,
   },
   customRequestTitle: {

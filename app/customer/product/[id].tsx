@@ -8,16 +8,7 @@ import {
   TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  ArrowLeft,
-  Plus,
-  Minus,
-  Heart,
-  Share2,
-  Star,
-  ShoppingBag,
-  Check,
-} from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useCart } from '@/contexts/CartContext';
 import { Colors } from '@/theme';
@@ -121,23 +112,23 @@ export default function ProductDetailsScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { backgroundColor: Colors.wine[500] }]}>
+      <View style={[styles.header, { backgroundColor: Colors.blue[500] }]}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <ArrowLeft size={24} color="#FFFFFF" />
+          <Icon name="ArrowLeft" size={24} color="#FFFFFF" />
         </TouchableOpacity>
         <View style={styles.headerActions}>
           <TouchableOpacity style={styles.headerBtn}>
-            <Heart size={24} color="#FFFFFF" />
+            <Icon name="Heart" size={24} color="#FFFFFF" />
           </TouchableOpacity>
           <TouchableOpacity style={styles.headerBtn}>
-            <Share2 size={24} color="#FFFFFF" />
+            <Icon name="Share2" size={24} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={[styles.productImage, { backgroundColor: Colors.wine[100] }]}>
-          <ShoppingBag size={80} color={Colors.wine[500]} />
+        <View style={[styles.productImage, { backgroundColor: Colors.blue[100] }]}>
+          <Icon name="ShoppingBag" size={80} color={Colors.blue[500]} />
         </View>
 
         <View style={styles.content}>
@@ -147,7 +138,7 @@ export default function ProductDetailsScreen() {
                 {product.name}
               </Text>
               <View style={styles.ratingRow}>
-                <Star size={16} fill={Colors.yellow[500]} color={Colors.yellow[500]} />
+                <Icon name="Star" size={16} fill={Colors.systemGray[500]} color={Colors.systemGray[500]} />
                 <Text style={[styles.rating, { color: colors.text }]}>
                   {product.rating}
                 </Text>
@@ -156,7 +147,7 @@ export default function ProductDetailsScreen() {
                 </Text>
               </View>
             </View>
-            <Text style={[styles.price, { color: Colors.wine[500] }]}>
+            <Text style={[styles.price, { color: Colors.blue[500] }]}>
               {product.price.toLocaleString()} FCFA
             </Text>
           </View>
@@ -183,7 +174,7 @@ export default function ProductDetailsScreen() {
                       styles.choiceButton,
                       {
                         backgroundColor: isOptionSelected(option.id, choice.id)
-                          ? Colors.wine[500]
+                          ? Colors.blue[500]
                           : colors.card,
                         borderColor: colors.border,
                       },
@@ -252,14 +243,14 @@ export default function ProductDetailsScreen() {
             style={[styles.quantityBtn, { backgroundColor: colors.input }]}
             onPress={() => setQuantity(Math.max(1, quantity - 1))}
           >
-            <Minus size={20} color={colors.text} />
+            <Icon name="Minus" size={20} color={colors.text} />
           </TouchableOpacity>
           <Text style={[styles.quantity, { color: colors.text }]}>{quantity}</Text>
           <TouchableOpacity
             style={[styles.quantityBtn, { backgroundColor: colors.input }]}
             onPress={() => setQuantity(quantity + 1)}
           >
-            <Plus size={20} color={colors.text} />
+            <Icon name="Plus" size={20} color={colors.text} />
           </TouchableOpacity>
         </View>
 
@@ -267,7 +258,7 @@ export default function ProductDetailsScreen() {
           style={[
             styles.addButton,
             {
-              backgroundColor: addedToCart ? Colors.green[500] : Colors.wine[500],
+              backgroundColor: addedToCart ? Colors.green[500] : Colors.blue[500],
             },
           ]}
           onPress={handleAddToCart}
@@ -275,12 +266,12 @@ export default function ProductDetailsScreen() {
         >
           {addedToCart ? (
             <>
-              <Check size={20} color="#FFFFFF" />
+              <Icon name="Check" size={20} color="#FFFFFF" />
               <Text style={styles.addButtonText}>Ajouté !</Text>
             </>
           ) : (
             <>
-              <ShoppingBag size={20} color="#FFFFFF" />
+              <Icon name="ShoppingBag" size={20} color="#FFFFFF" />
               <Text style={styles.addButtonText}>
                 Ajouter • {calculateTotal().toLocaleString()} FCFA
               </Text>
@@ -386,8 +377,8 @@ const styles = StyleSheet.create({
   requiredBadge: {
     fontSize: 11,
     fontWeight: '600',
-    color: Colors.wine[500],
-    backgroundColor: `${Colors.wine[500]}20`,
+    color: Colors.blue[500],
+    backgroundColor: `${Colors.blue[500]}20`,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 4,

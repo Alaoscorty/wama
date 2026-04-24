@@ -1,0 +1,7 @@
+Ce qui reste (prochaine passe immédiate)
+Admin realtime complet (orders/products/users) + actions “edit/add” réellement branchées, pas juste delete/ban.
+Maps réelle dans app/driver/map.tsx (react-native-maps + positions Firestore).
+Chat: structurer conversations + permissions + UI wiring si certains boutons “message” ne mènent à rien.
+Sécurité rules: durcir par rôle/ownership sans casser (actuellement permissif sur certains collections).
+Nettoyage warnings importants: deps useEffect, imports dupliqués (app/_layout.tsx), listeners.
+Dis-moi juste si tu veux une Maps Google Maps (clé API) ou si tu préfères une Maps “sans clé” (OpenStreetMap via WebView) — je peux implémenter l’une des deux en gardant le design actuel.

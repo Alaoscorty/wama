@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "849385141312",
+    "project_id": "wama-market",
+    "storage_bucket": "wama-market.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:849385141312:android:d2fed9df90020158501ba5",
+        "android_client_info": {
+          "package_name": "com.alaoscorty.wama"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDI4vRreiH39iqf5fXSSSR1jzUVehlOcsw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

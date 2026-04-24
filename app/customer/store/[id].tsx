@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -9,25 +9,18 @@ import {
   Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  ArrowLeft,
-  Star,
-  MapPin,
-  Clock,
-  Phone,
-  Heart,
-  Share2,
-  Info,
-} from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Colors } from '@/theme';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { storesApi, productsApi } from '@/services/api';
+import { storesService } from '@/services/stores';
 import type { Store, Product } from '@/types';
+import { Skeleton, SkeletonCard } from '@/components/Skeleton';
 
 export default function StoreDetailsScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const storeId = id || '';
   const { colors } = useTheme();
   const [store, setStore] = useState<Store | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
@@ -35,21 +28,26 @@ export default function StoreDetailsScreen() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    loadStoreData();
-  }, [id]);
-
-  const loadStoreData = async () => {
+    if (!storeId) return;
+    let unsub: (() => void) | undefined;
     setIsLoading(true);
-    const [storeData, productsData] = await Promise.all([
-      storesApi.getById(id),
-      productsApi.getByStore(id),
-    ]);
-    setStore(storeData);
-    setProducts(productsData);
-    setIsLoading(false);
-  };
+    (async () => {
+      try {
+        const storeData = await storesService.getStoreById(storeId);
+        setStore(storeData);
+        unsub = storesService.subscribeProductsByStore(storeId, (rows) => {
+          setProducts(rows.filter((p) => p.isAvailable));
+          setIsLoading(false);
+        });
+      } catch (e) {
+        console.warn('StoreDetails load failed:', e);
+        setIsLoading(false);
+      }
+    })();
+    return () => unsub?.();
+  }, [storeId]);
 
-  const categories = ['all', ...Array.from(new Set(products.map((p) => p.category)))];
+  const categories = useMemo(() => ['all', ...Array.from(new Set(products.map((p) => p.category)))], [products]);
 
   const filteredProducts = selectedCategory === 'all'
     ? products
@@ -60,7 +58,7 @@ export default function StoreDetailsScreen() {
       style={[styles.productCard, { backgroundColor: colors.card, borderColor: colors.border }]}
       onPress={() => router.push(`/customer/product/${item.id}`)}
     >
-      <View style={[styles.productImage, { backgroundColor: Colors.wine[100] }]}>
+      <View style={[styles.productImage, { backgroundColor: Colors.blue[100] }]}>
         {item.isFeatured && (
           <View style={styles.featuredBadge}>
             <Text style={styles.featuredText}>Populaire</Text>
@@ -75,7 +73,7 @@ export default function StoreDetailsScreen() {
           {item.description}
         </Text>
         <View style={styles.productFooter}>
-          <Text style={[styles.productPrice, { color: Colors.wine[500] }]}>
+          <Text style={[styles.productPrice, { color: Colors.blue[500] }]}>
             {item.price.toLocaleString()} FCFA
           </Text>
           {item.originalPrice && (
@@ -91,8 +89,16 @@ export default function StoreDetailsScreen() {
   if (isLoading || !store) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-        <View style={styles.loadingContainer}>
-          <Text style={{ color: colors.text }}>Chargement...</Text>
+        <View style={{ padding: 16, gap: 12 }}>
+          <Skeleton height={220} radius={18} />
+          <Skeleton height={18} width="60%" />
+          <Skeleton height={12} width="85%" />
+          <Skeleton height={12} width="70%" />
+          <Skeleton height={120} radius={18} style={{ marginTop: 12 }} />
+          <Skeleton height={18} width="30%" style={{ marginTop: 8 }} />
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
         </View>
       </SafeAreaView>
     );
@@ -100,29 +106,29 @@ export default function StoreDetailsScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { backgroundColor: Colors.wine[500] }]}>
+      <View style={[styles.header, { backgroundColor: Colors.blue[500] }]}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <ArrowLeft size={24} color="#FFFFFF" />
+          <Icon name="ArrowLeft" size={24} color="#FFFFFF" />
         </TouchableOpacity>
         <View style={styles.headerActions}>
           <TouchableOpacity style={styles.headerBtn}>
-            <Heart size={24} color="#FFFFFF" />
+            <Icon name="Heart" size={24} color="#FFFFFF" />
           </TouchableOpacity>
           <TouchableOpacity style={styles.headerBtn}>
-            <Share2 size={24} color="#FFFFFF" />
+            <Icon name="Share2" size={24} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={[styles.storeHeader, { backgroundColor: Colors.wine[500] }]}>
+        <View style={[styles.storeHeader, { backgroundColor: Colors.blue[500] }]}>
           <View style={styles.storeInfo}>
             <Text style={styles.storeName}>{store.name}</Text>
             <Text style={styles.storeDescription}>{store.description}</Text>
             
             <View style={styles.ratingRow}>
               <View style={styles.rating}>
-                <Star size={16} fill={Colors.yellow[500]} color={Colors.yellow[500]} />
+                <Icon name="Star" size={16} fill={Colors.systemGray[500]} color={Colors.systemGray[500]} />
                 <Text style={styles.ratingText}>{store.rating}</Text>
                 <Text style={styles.reviewCount}>({store.reviewCount} avis)</Text>
               </View>
@@ -135,25 +141,25 @@ export default function StoreDetailsScreen() {
 
         <View style={[styles.detailsCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.detailRow}>
-            <Clock size={18} color={colors.textMuted} />
+            <Icon name="Clock" size={18} color={colors.textMuted} />
             <Text style={[styles.detailText, { color: colors.textSecondary }]}>
               Livraison: {store.deliveryTime}
             </Text>
           </View>
           <View style={styles.detailRow}>
-            <MapPin size={18} color={colors.textMuted} />
+            <Icon name="MapPin" size={18} color={colors.textMuted} />
             <Text style={[styles.detailText, { color: colors.textSecondary }]}>
               {store.address.street}, {store.address.city}
             </Text>
           </View>
           <View style={styles.detailRow}>
-            <Phone size={18} color={colors.textMuted} />
+            <Icon name="Phone" size={18} color={colors.textMuted} />
             <Text style={[styles.detailText, { color: colors.textSecondary }]}>
               {store.phone}
             </Text>
           </View>
           <View style={styles.detailRow}>
-            <Info size={18} color={colors.textMuted} />
+            <Icon name="Info" size={18} color={colors.textMuted} />
             <Text style={[styles.detailText, { color: colors.textSecondary }]}>
               Min. {store.minOrderAmount.toLocaleString()} FCFA • Livraison {store.deliveryFee.toLocaleString()} FCFA
             </Text>
@@ -171,7 +177,7 @@ export default function StoreDetailsScreen() {
               style={[
                 styles.categoryChip,
                 {
-                  backgroundColor: selectedCategory === category ? Colors.wine[500] : colors.card,
+                  backgroundColor: selectedCategory === category ? Colors.blue[500] : colors.card,
                   borderColor: colors.border,
                 },
               ]}
@@ -343,7 +349,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 8,
     left: 8,
-    backgroundColor: Colors.yellow[500],
+    backgroundColor: Colors.systemGray[500],
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
@@ -351,7 +357,7 @@ const styles = StyleSheet.create({
   featuredText: {
     fontSize: 10,
     fontWeight: '700',
-    color: Colors.wine[500],
+    color: Colors.blue[500],
   },
   productInfo: {
     flex: 1,

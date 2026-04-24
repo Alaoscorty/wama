@@ -18,8 +18,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
 import type { UserRole } from '@/types';
 
-const steps = ['role', 'info', 'verify'] as const;
+const steps = ['role', 'info', 'security'] as const;
 type Step = typeof steps[number];
+
+const SECURITY_QUESTIONS = [
+  "Quel était le nom de votre première école ?",
+  "Quel était le nom de votre premier animal de compagnie ?",
+  "Dans quelle ville êtes-vous né(e) ?"
+];
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -35,11 +41,31 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [otp, setOtp] = useState('');
+  const [securityAnswer1, setSecurityAnswer1] = useState('');
+  const [securityAnswer2, setSecurityAnswer2] = useState('');
+  const [securityAnswer3, setSecurityAnswer3] = useState('');
   const [error, setError] = useState('');
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
+  const lockAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(lockAnim, {
+          toValue: 1,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+        Animated.timing(lockAnim, {
+          toValue: 0,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+      ])
+    ).start();
+  }, [lockAnim]);
 
   useEffect(() => {
     Animated.parallel([
@@ -56,7 +82,8 @@ export default function RegisterScreen() {
     ]).start();
   }, [currentStep, fadeAnim, slideAnim]);
 
-const roles: { key: UserRole; iconName: string; label: string; description: string }[] = [
+  type RoleType = { key: UserRole; iconName: string; label: string; description: string };
+  const roles: RoleType[] = [
     { 
       key: 'customer', 
       iconName: 'User', 
@@ -73,7 +100,7 @@ const roles: { key: UserRole; iconName: string; label: string; description: stri
       key: 'driver', 
       iconName: 'Truck', 
       label: t('auth.roles.driver') || 'Livreur',
-      description: 'Livrez des commandes et gagnez de l\'argent'
+      description: "Livrez des commandes et gagnez de l'argent"
     },
   ];
 
@@ -91,10 +118,10 @@ const roles: { key: UserRole; iconName: string; label: string; description: stri
         setError('Les mots de passe ne correspondent pas');
         return;
       }
-      setCurrentStep('verify');
-    } else if (currentStep === 'verify') {
-      if (!otp) {
-        setError('Veuillez entrer le code de vérification');
+      setCurrentStep('security');
+    } else if (currentStep === 'security') {
+      if (!securityAnswer1 || !securityAnswer2 || !securityAnswer3) {
+        setError('Veuillez répondre à toutes les questions de sécurité');
         return;
       }
       void handleRegister();
@@ -108,10 +135,12 @@ const roles: { key: UserRole; iconName: string; label: string; description: stri
       phone,
       password,
       role: selectedRole,
+      securityQuestions: SECURITY_QUESTIONS,
+      securityAnswers: [securityAnswer1, securityAnswer2, securityAnswer3].map((a) => a.toLowerCase().trim()),
     });
     
     if (success) {
-      router.replace(`/${selectedRole}` as '/customer' | '/driver' | '/merchant');
+      router.replace(`/${selectedRole}`);
     } else {
       setError('Une erreur est survenue');
     }
@@ -127,14 +156,19 @@ const roles: { key: UserRole; iconName: string; label: string; description: stri
     }
   };
 
+  const lockScale = lockAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.2],
+  });
+
   const getStepTitle = () => {
     switch (currentStep) {
       case 'role':
         return t('auth.selectRole') || 'Sélectionnez votre rôle';
       case 'info':
         return 'Vos informations';
-      case 'verify':
-        return 'Vérification';
+      case 'security':
+        return 'Questions de sécurité';
       default:
         return '';
     }
@@ -327,7 +361,7 @@ const roles: { key: UserRole; iconName: string; label: string; description: stri
           </Animated.View>
         );
 
-      case 'verify':
+      case 'security':
         return (
           <Animated.View
             style={[
@@ -340,44 +374,32 @@ const roles: { key: UserRole; iconName: string; label: string; description: stri
           >
             <View style={styles.verifyContainer}>
               <Text style={[styles.verifyText, { color: colors.textSecondary }]}>
-                {t('auth.otpDescription', { phone }) || `Code envoyé à ${phone}`}
+                Répondez aux questions suivantes pour créer vos questions de sécurité
               </Text>
               
-              <View style={styles.otpContainer}>
-                {[0, 1, 2, 3, 4, 5].map((index) => (
-                  <View
-                    key={index}
-                    style={[
-                      styles.otpInput,
-                      {
-                        backgroundColor: colors.input,
-                        borderColor: otp.length === index ? colors.primary : colors.border,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.otpText, { color: colors.text }]}>
-                      {otp[index] || ''}
+              <View style={styles.questionsContainer}>
+                {SECURITY_QUESTIONS.map((question, index) => (
+                  <View key={index} style={styles.questionItem}>
+                    <Text style={[styles.questionLabel, { color: colors.text }]}>
+                      {question}
                     </Text>
+                    <View style={[styles.inputContainer, { backgroundColor: colors.input, borderColor: colors.border }]}>
+                      <Icon name="HelpCircle" size={20} color={colors.textMuted} />
+                      <TextInput
+                        style={[styles.input, { color: colors.text }]}
+                        placeholder="Votre réponse"
+                        placeholderTextColor={colors.textMuted}
+                        value={index === 0 ? securityAnswer1 : index === 1 ? securityAnswer2 : securityAnswer3}
+                        onChangeText={(text) => {
+                          if (index === 0) setSecurityAnswer1(text);
+                          else if (index === 1) setSecurityAnswer2(text);
+                          else setSecurityAnswer3(text);
+                        }}
+                      />
+                    </View>
                   </View>
                 ))}
               </View>
-
-              <TextInput
-                style={styles.hiddenInput}
-                value={otp}
-                onChangeText={(text) => {
-                  if (text.length <= 6) setOtp(text);
-                }}
-                keyboardType="number-pad"
-                maxLength={6}
-                autoFocus
-              />
-
-              <TouchableOpacity>
-                <Text style={[styles.resendText, { color: colors.primary }]}>
-                  {t('auth.resendCode') || 'Renvoyer le code'}
-                </Text>
-              </TouchableOpacity>
             </View>
           </Animated.View>
         );
@@ -422,7 +444,7 @@ const roles: { key: UserRole; iconName: string; label: string; description: stri
             disabled={isLoading}
           >
             <Text style={styles.nextButtonText}>
-              {currentStep === 'verify' ? (t('common.done') || 'Terminé') : (t('common.continue') || 'Continuer')}
+              {currentStep === 'security' ? (t('common.done') || 'Terminé') : (t('common.continue') || 'Continuer')}
             </Text>
           </TouchableOpacity>
 
@@ -436,6 +458,25 @@ const roles: { key: UserRole; iconName: string; label: string; description: stri
               </Text>
             </TouchableOpacity>
           </View>
+
+          <Animated.View
+            style={[
+              styles.adminContainer,
+              {
+                transform: [{ scale: lockScale }],
+              },
+            ]}
+          >
+            <TouchableOpacity
+              style={[styles.adminButton, { borderColor: colors.primary }]}
+              onPress={() => router.push('/auth/login-admin')}
+            >
+              <Icon name="Lock" size={20} color={colors.primary} />
+              <Text style={[styles.adminText, { color: colors.primary }]}>
+                Accès administrateur
+              </Text>
+            </TouchableOpacity>
+          </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -550,6 +591,17 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 24,
   },
+  questionsContainer: {
+    gap: 16,
+    marginBottom: 24,
+  },
+  questionItem: {
+    gap: 8,
+  },
+  questionLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
   otpContainer: {
     flexDirection: 'row',
     gap: 8,
@@ -607,5 +659,21 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
+  adminContainer: {
+    marginTop: 24,
+    alignItems: 'center',
+  },
+  adminButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    borderWidth: 2,
+  },
+  adminText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
 });
-

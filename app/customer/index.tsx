@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,112 +9,24 @@ import {
   FlatList,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  Search,
-  MapPin,
-  ChevronRight,
-  Star,
-  Clock,
-  ShoppingBag,
-  Utensils,
-  Shirt,
-  Sparkles,
-  ShoppingCart,
-  Smartphone,
-  Pill,
-  MoreHorizontal,
-} from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { Colors } from '@/theme';
 import { useRouter } from 'expo-router';
 import type { Store, StoreCategory } from '@/types';
+import { storesService } from '@/services/stores';
+import { Skeleton } from '@/components/Skeleton';
+import { useDebounce } from '@/hooks/useDebounce';
 
-
-
-const categories: { key: StoreCategory; icon: typeof Utensils; label: string; color: string }[] = [
-  { key: 'restaurant', icon: Utensils, label: 'Restaurants', color: '#FF6B6B' },
-  { key: 'clothing', icon: Shirt, label: 'Vêtements', color: '#4ECDC4' },
-  { key: 'perfume', icon: Sparkles, label: 'Parfums', color: '#95E1D3' },
-  { key: 'grocery', icon: ShoppingCart, label: 'Épicerie', color: '#F38181' },
-  { key: 'electronics', icon: Smartphone, label: 'Électronique', color: '#AA96DA' },
-  { key: 'pharmacy', icon: Pill, label: 'Pharmacie', color: '#FCBAD3' },
-  { key: 'other', icon: MoreHorizontal, label: 'Autres', color: '#A8D8EA' },
-];
-
-const mockStores: Store[] = [
-  {
-    id: '1',
-    name: 'Chez Mama',
-    description: 'Cuisine ivoirienne authentique',
-    category: 'restaurant',
-    ownerId: 'm1',
-    address: {
-      id: 'a1',
-      label: 'Principal',
-      street: 'Rue des Jardins',
-      city: 'Abidjan',
-      country: 'Côte d\'Ivoire',
-      latitude: 5.359951,
-      longitude: -4.008256,
-    },
-    rating: 4.8,
-    reviewCount: 234,
-    isOpen: true,
-    openingHours: {},
-    phone: '+2250123456789',
-    minOrderAmount: 2000,
-    deliveryFee: 500,
-    deliveryTime: '25-35 min',
-  },
-  {
-    id: '2',
-    name: 'Fashion Hub',
-    description: 'Mode tendance pour tous',
-    category: 'clothing',
-    ownerId: 'm2',
-    address: {
-      id: 'a2',
-      label: 'Principal',
-      street: 'Boulevard de la République',
-      city: 'Abidjan',
-      country: 'Côte d\'Ivoire',
-      latitude: 5.36,
-      longitude: -4.008,
-    },
-    rating: 4.5,
-    reviewCount: 128,
-    isOpen: true,
-    openingHours: {},
-    phone: '+2250123456790',
-    minOrderAmount: 5000,
-    deliveryFee: 1000,
-    deliveryTime: '45-60 min',
-  },
-  {
-    id: '3',
-    name: 'Épicerie Fine',
-    description: 'Produits frais et bio',
-    category: 'grocery',
-    ownerId: 'm3',
-    address: {
-      id: 'a3',
-      label: 'Principal',
-      street: 'Avenue des Cocotiers',
-      city: 'Abidjan',
-      country: 'Côte d\'Ivoire',
-      latitude: 5.361,
-      longitude: -4.009,
-    },
-    rating: 4.7,
-    reviewCount: 312,
-    isOpen: true,
-    openingHours: {},
-    phone: '+2250123456791',
-    minOrderAmount: 3000,
-    deliveryFee: 800,
-    deliveryTime: '30-45 min',
-  },
+const categories: { key: StoreCategory; iconName: 'Utensils' | 'Shirt' | 'Sparkles' | 'ShoppingCart' | 'Smartphone' | 'Pill' | 'MoreHorizontal'; label: string; color: string }[] = [
+  { key: 'restaurant', iconName: 'Utensils', label: 'Restaurants', color: '#FF6B6B' },
+  { key: 'clothing', iconName: 'Shirt', label: 'Vêtements', color: '#4ECDC4' },
+  { key: 'perfume', iconName: 'Sparkles', label: 'Parfums', color: '#95E1D3' },
+  { key: 'grocery', iconName: 'ShoppingCart', label: 'Épicerie', color: '#F38181' },
+  { key: 'electronics', iconName: 'Smartphone', label: 'Électronique', color: '#AA96DA' },
+  { key: 'pharmacy', iconName: 'Pill', label: 'Pharmacie', color: '#FCBAD3' },
+  { key: 'other', iconName: 'MoreHorizontal', label: 'Autres', color: '#A8D8EA' },
 ];
 
 const banners = [
@@ -122,13 +34,13 @@ const banners = [
     id: '1',
     title: 'Livraison gratuite',
     subtitle: 'Sur votre première commande',
-    color: Colors.wine[500],
+    color: Colors.blue[500],
   },
   {
     id: '2',
     title: '-20% de réduction',
     subtitle: 'Sur les restaurants partenaires',
-    color: Colors.yellow[500],
+    color: Colors.systemGray[500],
   },
   {
     id: '3',
@@ -144,10 +56,30 @@ export default function CustomerHome() {
   const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<StoreCategory | null>(null);
+  const [stores, setStores] = useState<Store[]>([]);
+  const [loadingStores, setLoadingStores] = useState(true);
+  const [error, setError] = useState('');
+  const debouncedQuery = useDebounce(searchQuery.trim().toLowerCase(), 350);
 
-  const filteredStores = selectedCategory
-    ? mockStores.filter((store) => store.category === selectedCategory)
-    : mockStores;
+  useEffect(() => {
+    setLoadingStores(true);
+    setError('');
+    const unsub = storesService.subscribeStores(selectedCategory || undefined, (rows) => {
+      setStores(rows);
+      setLoadingStores(false);
+    });
+    return () => unsub();
+  }, [selectedCategory]);
+
+  const filteredStores = useMemo(() => {
+    const q = debouncedQuery;
+    if (!q) return stores;
+    return stores.filter(
+      (store) =>
+        store.name.toLowerCase().includes(q) ||
+        store.description.toLowerCase().includes(q)
+    );
+  }, [stores, debouncedQuery]);
 
   const renderStoreCard = ({ item }: { item: Store }) => (
     <TouchableOpacity
@@ -156,8 +88,8 @@ export default function CustomerHome() {
       activeOpacity={0.9}
     >
       <View style={styles.storeImageContainer}>
-        <View style={[styles.storeImage, { backgroundColor: Colors.wine[100] }]}>
-          <ShoppingBag size={40} color={Colors.wine[500]} />
+        <View style={[styles.storeImage, { backgroundColor: Colors.blue[100] }]}>
+          <Icon name="ShoppingBag" size={40} color={Colors.blue[500]} />
         </View>
         <View style={[styles.badge, { backgroundColor: item.isOpen ? Colors.green[500] : Colors.gray[400] }]}>
           <Text style={styles.badgeText}>{item.isOpen ? 'Ouvert' : 'Fermé'}</Text>
@@ -172,13 +104,13 @@ export default function CustomerHome() {
         
         <View style={styles.storeMeta}>
           <View style={styles.ratingContainer}>
-            <Star size={14} fill={Colors.yellow[500]} color={Colors.yellow[500]} />
-            <Text style={[styles.rating, { color: colors.text }]}>{item.rating}</Text>
+            <Icon name="Star" size={14} color={Colors.amber[400]} />
+            <Text style={[styles.rating, { color: colors.text }]}>{item.rating.toFixed(1)}</Text>
             <Text style={[styles.reviewCount, { color: colors.textMuted }]}>({item.reviewCount})</Text>
           </View>
           
           <View style={styles.deliveryInfo}>
-            <Clock size={14} color={colors.textMuted} />
+            <Icon name="Clock" size={14} color={colors.textMuted} />
             <Text style={[styles.deliveryTime, { color: colors.textSecondary }]}>
               {item.deliveryTime}
             </Text>
@@ -186,14 +118,30 @@ export default function CustomerHome() {
         </View>
         
         <View style={styles.deliveryFee}>
-          <MapPin size={14} color={colors.textMuted} />
+          <Icon name="MapPin" size={14} color={colors.textMuted} />
           <Text style={[styles.deliveryFeeText, { color: colors.textSecondary }]}>
-            Livraison à {item.deliveryFee} FCFA
+            Livraison {item.deliveryFee} FCFA
           </Text>
         </View>
       </View>
     </TouchableOpacity>
   );
+
+  if (loadingStores) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <View style={{ padding: 16, gap: 12 }}>
+          <Skeleton height={18} width="55%" />
+          <Skeleton height={44} radius={14} />
+          <Skeleton height={120} radius={18} />
+          <Skeleton height={22} width="40%" style={{ marginTop: 12 }} />
+          <Skeleton height={96} radius={18} />
+          <Skeleton height={96} radius={18} />
+          <Skeleton height={96} radius={18} />
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
@@ -201,17 +149,17 @@ export default function CustomerHome() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        <View style={[styles.header, { backgroundColor: Colors.wine[500] }]}>
+        <View style={[styles.header, { backgroundColor: Colors.blue[500] }]}>
           <View style={styles.locationContainer}>
-            <MapPin size={20} color="#FFFFFF" />
+            <Icon name="MapPin" size={20} color="#FFFFFF" />
             <Text style={styles.locationText} numberOfLines={1}>
-              {user?.address?.street || 'Abidjan, Côte d\'Ivoire'}
+              {user?.address?.street || "Abidjan, Côte d'Ivoire"}
             </Text>
-            <ChevronRight size={20} color="#FFFFFF" />
+            <Icon name="ChevronRight" size={20} color="#FFFFFF" />
           </View>
 
           <View style={[styles.searchContainer, { backgroundColor: colors.card }]}>
-            <Search size={20} color={colors.textMuted} />
+            <Icon name="Search" size={20} color={colors.textMuted} />
             <TextInput
               style={[styles.searchInput, { color: colors.text }]}
               placeholder="Rechercher un restaurant, un produit..."
@@ -223,7 +171,7 @@ export default function CustomerHome() {
         </View>
 
         <ScrollView
-          horizontal
+          horizontal={true}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.bannersContainer}
         >
@@ -231,6 +179,7 @@ export default function CustomerHome() {
             <TouchableOpacity
               key={banner.id}
               style={[styles.banner, { backgroundColor: banner.color }]}
+              activeOpacity={0.8}
             >
               <Text style={styles.bannerTitle}>{banner.title}</Text>
               <Text style={styles.bannerSubtitle}>{banner.subtitle}</Text>
@@ -241,7 +190,7 @@ export default function CustomerHome() {
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Catégories</Text>
           <ScrollView
-            horizontal
+            horizontal={true}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.categoriesContainer}
           >
@@ -249,7 +198,7 @@ export default function CustomerHome() {
               style={[
                 styles.categoryCard,
                 {
-                  backgroundColor: selectedCategory === null ? Colors.wine[500] : colors.card,
+                  backgroundColor: selectedCategory === null ? Colors.blue[500] : colors.card,
                   borderColor: colors.border,
                 },
               ]}
@@ -265,7 +214,6 @@ export default function CustomerHome() {
               </Text>
             </TouchableOpacity>
             {categories.map((category) => {
-              const Icon = category.icon;
               const isSelected = selectedCategory === category.key;
               return (
                 <TouchableOpacity
@@ -280,6 +228,7 @@ export default function CustomerHome() {
                   onPress={() => setSelectedCategory(category.key)}
                 >
                   <Icon
+                    name={category.iconName}
                     size={24}
                     color={isSelected ? '#FFFFFF' : category.color}
                   />
@@ -299,27 +248,49 @@ export default function CustomerHome() {
 
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Boutiques populaires</Text>
-          <FlatList
-            data={filteredStores}
-            renderItem={renderStoreCard}
-            keyExtractor={(item) => item.id}
-            scrollEnabled={false}
-            contentContainerStyle={styles.storesList}
-          />
+          {error ? (
+            <View style={styles.errorContainer}>
+              <Icon name="AlertCircle" size={24} color={Colors.red[500]} />
+              <Text style={[styles.errorText, { color: Colors.red[500] }]}>{error}</Text>
+              <TouchableOpacity onPress={loadStores} style={styles.retryButton}>
+                <Text style={styles.retryText}>Réessayer</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <FlatList
+              data={filteredStores}
+              renderItem={renderStoreCard}
+              keyExtractor={(item) => item.id}
+              scrollEnabled={false}
+              contentContainerStyle={styles.storesList}
+              ListEmptyComponent={
+                <View style={styles.emptyContainer}>
+                  <Icon name="Store" size={48} color={colors.textMuted} />
+                  <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+                    Aucune boutique disponible pour le moment
+                  </Text>
+                  <TouchableOpacity onPress={loadStores} style={styles.refreshButton}>
+                    <Text style={styles.refreshText}>Actualiser</Text>
+                  </TouchableOpacity>
+                </View>
+              }
+            />
+          )}
         </View>
 
         <TouchableOpacity
-          style={[styles.customRequestCard, { backgroundColor: Colors.wine[500] }]}
+          style={[styles.customRequestCard, { backgroundColor: Colors.blue[500] }]}
           onPress={() => router.push('/customer/custom-request')}
+          activeOpacity={0.9}
         >
           <View style={styles.customRequestContent}>
             <Text style={styles.customRequestTitle}>Demande personnalisée</Text>
             <Text style={styles.customRequestSubtitle}>
-              Décrivez ce que vous cherchez et on s\'occupe du reste
+              Décrivez ce que vous cherchez et on s{"'"}occupe du reste
             </Text>
           </View>
           <View style={styles.customRequestIcon}>
-            <ShoppingBag size={32} color={Colors.wine[500]} />
+            <Icon name="ShoppingBag" size={32} color="#FFFFFF" />
           </View>
         </TouchableOpacity>
       </ScrollView>
@@ -487,6 +458,49 @@ const styles = StyleSheet.create({
   },
   deliveryFeeText: {
     fontSize: 12,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    paddingVertical: 48,
+    gap: 12,
+  },
+  emptyText: {
+    fontSize: 16,
+    textAlign: 'center',
+  },
+  errorContainer: {
+    alignItems: 'center',
+    padding: 24,
+    gap: 12,
+  },
+  errorText: {
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  retryButton: {
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    backgroundColor: Colors.blue[500],
+    borderRadius: 8,
+  },
+  retryText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  refreshButton: {
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    backgroundColor: Colors.blue[100],
+    borderRadius: 8,
+  },
+  refreshText: {
+    color: Colors.blue[500],
+    fontWeight: '600',
   },
   customRequestCard: {
     margin: 16,

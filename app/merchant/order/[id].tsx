@@ -8,17 +8,7 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  ArrowLeft,
-  Package,
-  MapPin,
-  Phone,
-  User,
-  Clock,
-  Check,
-  X,
-  ChefHat,
-} from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Colors } from '@/theme';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -39,9 +29,9 @@ const statusLabels: Record<OrderStatus, string> = {
 };
 
 const statusColors: Record<OrderStatus, string> = {
-  pending: Colors.yellow[500],
-  confirmed: Colors.wine[400],
-  preparing: Colors.wine[500],
+  pending: Colors.systemGray[500],
+  confirmed: Colors.blue[400],
+  preparing: Colors.blue[500],
   ready: Colors.green[500],
   picked_up: Colors.green[500],
   in_delivery: Colors.green[500],
@@ -101,7 +91,7 @@ export default function MerchantOrderDetailsScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <ArrowLeft size={24} color={colors.text} />
+          <Icon name="ArrowLeft" size={24} color={colors.text} />
         </TouchableOpacity>
         <View>
           <Text style={[styles.headerTitle, { color: colors.text }]}>
@@ -117,7 +107,7 @@ export default function MerchantOrderDetailsScreen() {
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={[styles.statusCard, { backgroundColor: statusColors[order.status] }]}>
           <View style={styles.statusHeader}>
-            <Package size={24} color="#FFFFFF" />
+            <Icon name="Package" size={24} color="#FFFFFF" />
             <Text style={styles.statusTitle}>{statusLabels[order.status]}</Text>
           </View>
         </View>
@@ -127,8 +117,8 @@ export default function MerchantOrderDetailsScreen() {
             Client
           </Text>
           <View style={styles.customerRow}>
-            <View style={[styles.customerAvatar, { backgroundColor: Colors.wine[100] }]}>
-              <User size={24} color={Colors.wine[500]} />
+            <View style={[styles.customerAvatar, { backgroundColor: Colors.blue[100] }]}>
+              <Icon name="User" size={24} color={Colors.blue[500]} />
             </View>
             <View style={styles.customerInfo}>
               <Text style={[styles.customerName, { color: colors.text }]}>
@@ -139,7 +129,7 @@ export default function MerchantOrderDetailsScreen() {
               </Text>
             </View>
             <TouchableOpacity style={[styles.actionBtn, { backgroundColor: Colors.green[500] }]}>
-              <Phone size={18} color="#FFFFFF" />
+              <Icon name="Phone" size={18} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         </View>
@@ -171,7 +161,7 @@ export default function MerchantOrderDetailsScreen() {
                     </Text>
                   )}
                 </View>
-                <Text style={[styles.itemPrice, { color: Colors.wine[500] }]}>
+                <Text style={[styles.itemPrice, { color: Colors.blue[500] }]}>
                   {(item.product.price * item.quantity).toLocaleString()} FCFA
                 </Text>
               </View>
@@ -186,7 +176,7 @@ export default function MerchantOrderDetailsScreen() {
                   <Text style={[styles.customRequestDesc, { color: colors.textSecondary }]}>
                     {order.customRequest.description}
                   </Text>
-                  <Text style={[styles.customRequestBudget, { color: Colors.wine[500] }]}>
+                  <Text style={[styles.customRequestBudget, { color: Colors.blue[500] }]}>
                     Budget: {order.customRequest.budget.toLocaleString()} FCFA
                   </Text>
                 </>
@@ -235,7 +225,7 @@ export default function MerchantOrderDetailsScreen() {
           )}
           <View style={[styles.summaryRow, styles.totalRow]}>
             <Text style={[styles.totalLabel, { color: colors.text }]}>Total</Text>
-            <Text style={[styles.totalValue, { color: Colors.wine[500] }]}>
+            <Text style={[styles.totalValue, { color: Colors.blue[500] }]}>
               {order.total.toLocaleString()} FCFA
             </Text>
           </View>
@@ -246,7 +236,7 @@ export default function MerchantOrderDetailsScreen() {
             Adresse de livraison
           </Text>
           <View style={styles.addressRow}>
-            <MapPin size={18} color={colors.textMuted} />
+            <Icon name="MapPin" size={18} color={colors.textMuted} />
             <Text style={[styles.addressText, { color: colors.textSecondary }]}>
               {order.deliveryAddress.street}, {order.deliveryAddress.city}
             </Text>
@@ -282,7 +272,7 @@ export default function MerchantOrderDetailsScreen() {
                   backgroundColor:
                     order.paymentStatus === 'paid'
                       ? `${Colors.green[500]}20`
-                      : `${Colors.yellow[500]}20`,
+                      : `${Colors.systemGray[500]}20`,
                 },
               ]}
             >
@@ -293,7 +283,7 @@ export default function MerchantOrderDetailsScreen() {
                     color:
                       order.paymentStatus === 'paid'
                         ? Colors.green[500]
-                        : Colors.yellow[500],
+                        : Colors.systemGray[500],
                   },
                 ]}
               >
@@ -307,10 +297,10 @@ export default function MerchantOrderDetailsScreen() {
           <View style={styles.actionsContainer}>
             {nextStatus && (
               <TouchableOpacity
-                style={[styles.actionButton, { backgroundColor: Colors.wine[500] }]}
+                style={[styles.actionButton, { backgroundColor: Colors.blue[500] }]}
                 onPress={() => handleUpdateStatus(nextStatus)}
               >
-                <ChefHat size={20} color="#FFFFFF" />
+                <Icon name="ChefHat" size={20} color="#FFFFFF" />
                 <Text style={styles.actionButtonText}>
                   {nextStatus === 'confirmed'
                     ? 'Confirmer la commande'
@@ -325,7 +315,7 @@ export default function MerchantOrderDetailsScreen() {
                 style={[styles.cancelButton, { backgroundColor: '#FEE2E2' }]}
                 onPress={() => handleUpdateStatus('cancelled')}
               >
-                <X size={20} color="#EF4444" />
+                <Icon name="X" size={20} color="#EF4444" />
                 <Text style={styles.cancelButtonText}>Refuser la commande</Text>
               </TouchableOpacity>
             )}
@@ -438,7 +428,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 8,
-    backgroundColor: Colors.wine[100],
+    backgroundColor: Colors.blue[100],
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -469,7 +459,7 @@ const styles = StyleSheet.create({
   },
   customRequestBox: {
     padding: 16,
-    backgroundColor: Colors.wine[50],
+    backgroundColor: Colors.blue[50],
     borderRadius: 12,
   },
   customRequestTitle: {

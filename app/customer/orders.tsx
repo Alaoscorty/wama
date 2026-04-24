@@ -8,11 +8,16 @@ import {
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Package, Clock, MapPin, ChevronRight, Truck } from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Colors } from '@/theme';
 import { useRouter } from 'expo-router';
+import { ordersApi } from '@/services/api';
+import { useAuth } from '@/contexts/AuthContext';
 import type { Order, OrderStatus } from '@/types';
+import { useEffect } from 'react';
+import { ActivityIndicator } from 'react-native';
+import { ordersService } from '@/services/orders';
 
 const orderStatuses: { key: OrderStatus | 'all'; label: string }[] = [
   { key: 'all', label: 'Tout' },
@@ -22,73 +27,19 @@ const orderStatuses: { key: OrderStatus | 'all'; label: string }[] = [
   { key: 'delivered', label: 'Livrée' },
 ];
 
-const mockOrders: Order[] = [
-  {
-    id: 'ORD001',
-    customerId: 'c1',
-    storeId: '1',
-    driverId: 'd1',
-    type: 'classic',
-    status: 'in_delivery',
-    items: [],
-    subtotal: 8500,
-    deliveryFee: 500,
-    serviceFee: 500,
-    discount: 0,
-    total: 9500,
-    paymentMethod: 'mobile_money',
-    paymentStatus: 'paid',
-    deliveryAddress: {
-      id: 'a1',
-      label: 'Maison',
-      street: 'Rue des Jardins',
-      city: 'Abidjan',
-      country: 'Côte d\'Ivoire',
-      latitude: 5.359951,
-      longitude: -4.008256,
-    },
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  },
-  {
-    id: 'ORD002',
-    customerId: 'c1',
-    storeId: '2',
-    type: 'classic',
-    status: 'delivered',
-    items: [],
-    subtotal: 15000,
-    deliveryFee: 1000,
-    serviceFee: 800,
-    discount: 1000,
-    total: 15800,
-    paymentMethod: 'cash_on_delivery',
-    paymentStatus: 'paid',
-    deliveryAddress: {
-      id: 'a1',
-      label: 'Maison',
-      street: 'Rue des Jardins',
-      city: 'Abidjan',
-      country: 'Côte d\'Ivoire',
-      latitude: 5.359951,
-      longitude: -4.008256,
-    },
-    createdAt: new Date(Date.now() - 86400000),
-    updatedAt: new Date(Date.now() - 86400000),
-  },
-];
+
 
 const getStatusColor = (status: OrderStatus): string => {
   switch (status) {
     case 'pending':
-      return Colors.yellow[500];
+      return Colors.systemGray[500];
     case 'confirmed':
     case 'preparing':
     case 'ready':
-      return Colors.wine[400];
+      return Colors.blue[400];
     case 'picked_up':
     case 'in_delivery':
-      return Colors.wine[500];
+      return Colors.blue[500];
     case 'delivered':
       return Colors.green[500];
     case 'cancelled':
@@ -116,10 +67,24 @@ export default function OrdersScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const [activeStatus, setActiveStatus] = useState<OrderStatus | 'all'>('all');
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const { user } = useAuth();
 
   const filteredOrders = activeStatus === 'all'
-    ? mockOrders
-    : mockOrders.filter((order) => order.status === activeStatus);
+    ? orders
+    : orders.filter((order) => order.status === activeStatus);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    setLoading(true);
+    const unsubscribe = ordersService.subscribeCustomerOrders(user.id, (rows) => {
+      setOrders(rows);
+      setLoading(false);
+    });
+    return unsubscribe;
+  }, [user?.id]);
 
   const renderOrderCard = ({ item }: { item: Order }) => (
     <TouchableOpacity
@@ -128,7 +93,7 @@ export default function OrdersScreen() {
     >
       <View style={styles.orderHeader}>
         <View style={styles.orderIdContainer}>
-          <Package size={16} color={colors.textMuted} />
+          <Icon name="Package" size={16} color={colors.textMuted} />
           <Text style={[styles.orderId, { color: colors.text }]}>{item.id}</Text>
         </View>
         <View
@@ -145,13 +110,13 @@ export default function OrdersScreen() {
 
       <View style={styles.orderDetails}>
         <View style={styles.detailRow}>
-          <Clock size={14} color={colors.textMuted} />
+          <Icon name="Clock" size={14} color={colors.textMuted} />
           <Text style={[styles.detailText, { color: colors.textSecondary }]}>
             {item.createdAt.toLocaleDateString('fr-FR')}
           </Text>
         </View>
         <View style={styles.detailRow}>
-          <MapPin size={14} color={colors.textMuted} />
+          <Icon name="MapPin" size={14} color={colors.textMuted} />
           <Text style={[styles.detailText, { color: colors.textSecondary }]} numberOfLines={1}>
             {item.deliveryAddress.street}
           </Text>
@@ -160,18 +125,18 @@ export default function OrdersScreen() {
 
       <View style={styles.orderFooter}>
         <Text style={[styles.totalLabel, { color: colors.textSecondary }]}>Total</Text>
-        <Text style={[styles.totalAmount, { color: Colors.wine[500] }]}>
+        <Text style={[styles.totalAmount, { color: Colors.blue[500] }]}>
           {item.total.toLocaleString()} FCFA
         </Text>
-        <ChevronRight size={20} color={colors.textMuted} />
+        <Icon name="ChevronRight" size={20} color={colors.textMuted} />
       </View>
 
       {(item.status === 'in_delivery' || item.status === 'picked_up') && (
         <TouchableOpacity
-          style={[styles.trackButton, { backgroundColor: Colors.wine[500] }]}
+          style={[styles.trackButton, { backgroundColor: Colors.blue[500] }]}
           onPress={() => router.push(`/customer/track/${item.id}`)}
         >
-          <Truck size={16} color="#FFFFFF" />
+          <Icon name="Truck" size={16} color="#FFFFFF" />
           <Text style={styles.trackButtonText}>Suivre la livraison</Text>
         </TouchableOpacity>
       )}
@@ -195,7 +160,7 @@ export default function OrdersScreen() {
             style={[
               styles.filterChip,
               {
-                backgroundColor: activeStatus === status.key ? Colors.wine[500] : colors.card,
+                backgroundColor: activeStatus === status.key ? Colors.blue[500] : colors.card,
                 borderColor: colors.border,
               },
             ]}
@@ -218,13 +183,26 @@ export default function OrdersScreen() {
         renderItem={renderOrderCard}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.ordersList}
+        refreshing={loading}
+        onRefresh={() => {
+          if (user?.id) {
+            setLoading(true);
+            ordersApi.getByCustomer(user.id).then(setOrders).finally(() => setLoading(false));
+          }
+        }}
         ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Package size={64} color={colors.textMuted} />
-            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-              Aucune commande
-            </Text>
-          </View>
+          loading ? (
+            <View style={styles.emptyContainer}>
+              <ActivityIndicator size="large" color={colors.primary} />
+            </View>
+          ) : (
+            <View style={styles.emptyContainer}>
+              <Icon name="Package" size={64} color={colors.textMuted} />
+              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+                Aucune commande
+              </Text>
+            </View>
+          )
         }
       />
     </SafeAreaView>

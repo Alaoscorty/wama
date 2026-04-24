@@ -86,4 +86,13 @@ export const chatService = {
     
     await Promise.all(updates);
   },
+
+  sendOrderMessage: async (
+    orderId: string,
+    senderId: string,
+    senderType: 'customer' | 'driver' | 'merchant' | 'system',
+    content: string
+  ) => {
+    return await chatService.sendMessage(orderId, senderId, senderType, content, 'text');
+  },
 };

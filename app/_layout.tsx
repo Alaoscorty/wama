@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import React, { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 
-import { ThemeContext , useTheme } from '@/contexts/ThemeContext';
-import { AuthContext } from '@/contexts/AuthContext';
+import { ThemeContext } from '@/contexts/ThemeContext';
+import { AuthContext, useAuth } from '@/contexts/AuthContext';
 import { CartContext } from '@/contexts/CartContext';
 import '@/translations/i18n';
 
@@ -16,12 +16,21 @@ void SplashScreen.preventAutoHideAsync();
 const queryClient = new QueryClient();
 
 function RootLayoutNav() {
-  const { isDark } = useTheme();
+  const { user, isAuthenticated } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (isAuthenticated && user && !['index', 'auth'].includes((router as any).pathname?.split('/')[1] || '')) {
+      // Role already checked in layouts
+    } else if (!isAuthenticated) {
+      router.replace('/auth/login');
+    }
+  }, [isAuthenticated, user, router]);
+
   return (
     <Stack 
       screenOptions={{ 
         headerBackTitle: ' ', 
-        headerBackTitleVisible: false,
         headerStyle: {
           backgroundColor: 'transparent',
         },
@@ -33,6 +42,7 @@ function RootLayoutNav() {
       }}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
+      <Stack.Screen name="admin" options={{ headerShown: false }} />
       <Stack.Screen name="auth" options={{ headerShown: false }} />
       <Stack.Screen name="customer" options={{ headerShown: false }} />
       <Stack.Screen name="merchant" options={{ headerShown: false }} />
@@ -42,7 +52,6 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
-  const { isDark } = useTheme();
   useEffect(() => {
     void SplashScreen.hideAsync();
   }, []);
@@ -53,7 +62,7 @@ export default function RootLayout() {
         <AuthContext>
           <CartContext>
             <GestureHandlerRootView style={{ flex: 1 }}>
-              <StatusBar style={isDark ? "light" : "dark"} />
+              <StatusBar style="dark" />
               <RootLayoutNav />
             </GestureHandlerRootView>
           </CartContext>

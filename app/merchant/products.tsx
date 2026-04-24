@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,74 +6,78 @@ import {
   FlatList,
   TouchableOpacity,
   Switch,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Plus, Edit2, Trash2 } from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { Colors } from '@/theme';
 import { useRouter } from 'expo-router';
 import type { Product } from '@/types';
+import { storesService } from '@/services/stores';
+import { SkeletonCard } from '@/components/Skeleton';
 
-const mockProducts: Product[] = [
-  {
-    id: '1',
-    storeId: '1',
-    name: 'Poulet braisé',
-    description: 'Poulet braisé avec alloco',
-    price: 5000,
-    category: 'Plats',
-    isAvailable: true,
-    isFeatured: true,
-    rating: 4.8,
-    reviewCount: 156,
-  },
-  {
-    id: '2',
-    storeId: '1',
-    name: 'Attiéké poisson',
-    description: 'Attiéké avec poisson braisé',
-    price: 3500,
-    category: 'Plats',
-    isAvailable: true,
-    isFeatured: false,
-    rating: 4.6,
-    reviewCount: 89,
-  },
-  {
-    id: '3',
-    storeId: '1',
-    name: 'Garba',
-    description: 'Attiéké avec thon et oignons',
-    price: 2000,
-    category: 'Plats',
-    isAvailable: false,
-    isFeatured: false,
-    rating: 4.5,
-    reviewCount: 234,
-  },
-];
+// Products will be loaded from DB
 
 export default function ProductsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const [products, setProducts] = useState(mockProducts);
+  const { user } = useAuth();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const toggleAvailability = (productId: string) => {
-    setProducts(prev =>
-      prev.map(p =>
-        p.id === productId ? { ...p, isAvailable: !p.isAvailable } : p
-      )
-    );
+  useEffect(() => {
+    if (!user) return;
+    let unsubscribe: (() => void) | undefined;
+    setLoading(true);
+    (async () => {
+      try {
+        const store = await storesService.getStoreByOwner(user.id);
+        if (!store) {
+          setProducts([]);
+          setLoading(false);
+          return;
+        }
+        unsubscribe = storesService.subscribeProductsByStore(store.id, (rows) => {
+          setProducts(rows);
+          setLoading(false);
+        });
+      } catch (error) {
+        console.error('Erreur chargement produits:', error);
+        setLoading(false);
+      }
+    })();
+
+    return () => unsubscribe?.();
+  }, [user?.id]);
+
+  const toggleAvailability = async (productId: string) => {
+    try {
+      await storesService.updateProduct(productId, { isAvailable: !products.find(p => p.id === productId)?.isAvailable });
+    } catch (error) {
+      console.error('Erreur toggle:', error);
+    }
+  };
+
+  const deleteProduct = async (productId: string) => {
+    try {
+      await storesService.deleteProduct(productId);
+    } catch (error: any) {
+      console.error('Erreur suppression produit:', error);
+      const msg = error?.code === 'permission-denied' ? 'Permission refusée.' : 'Suppression impossible.';
+      Alert.alert('Erreur', msg);
+    }
   };
 
   const renderProduct = ({ item }: { item: Product }) => (
     <View style={[styles.productCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <View style={[styles.productImage, { backgroundColor: Colors.wine[100] }]} />
+      <View style={[styles.productImage, { backgroundColor: Colors.blue[100] }]} />
       
       <View style={styles.productInfo}>
         <Text style={[styles.productName, { color: colors.text }]}>{item.name}</Text>
         <Text style={[styles.productCategory, { color: colors.textSecondary }]}>{item.category}</Text>
-        <Text style={[styles.productPrice, { color: Colors.wine[500] }]}>
+        <Text style={[styles.productPrice, { color: Colors.blue[500] }]}>
           {item.price.toLocaleString()} FCFA
         </Text>
       </View>
@@ -87,10 +91,10 @@ export default function ProductsScreen() {
         />
         <View style={styles.actionButtons}>
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.input }]}>
-            <Edit2 size={16} color={colors.text} />
+            <Icon name="Edit2" size={16} color={colors.text} />
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#FEE2E2' }]}>
-            <Trash2 size={16} color="#EF4444" />
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#FEE2E2' }]} onPress={() => deleteProduct(item.id)}>
+            <Icon name="Trash2" size={16} color="#EF4444" />
           </TouchableOpacity>
         </View>
       </View>
@@ -102,10 +106,10 @@ export default function ProductsScreen() {
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>Mes produits</Text>
         <TouchableOpacity
-          style={[styles.addButton, { backgroundColor: Colors.wine[500] }]}
+          style={[styles.addButton, { backgroundColor: Colors.blue[500] }]}
           onPress={() => router.push('/merchant/add-product')}
         >
-          <Plus size={20} color="#FFFFFF" />
+          <Icon name="Plus" size={20} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
@@ -114,6 +118,15 @@ export default function ProductsScreen() {
         renderItem={renderProduct}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.productList}
+        ListEmptyComponent={
+          loading ? (
+            <View style={{ paddingVertical: 16, gap: 12 }}>
+              <SkeletonCard />
+              <SkeletonCard />
+              <SkeletonCard />
+            </View>
+          ) : null
+        }
       />
     </SafeAreaView>
   );

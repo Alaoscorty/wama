@@ -1,204 +1,619 @@
-Tu es un ingénieur logiciel senior et architecte produit spécialisé dans la création d’applications mobiles scalables pour des startups.
 
-Ta mission est de concevoir et générer une application mobile complète qui combine :
+PHASE 1 : Firebase Authentication 
+Modifier contexts/AuthContext.tsx pour remplacer le système mock par Firebase
+Implémenter l'inscription avec rôles dans Firestore
+Implémenter la connexion email/password et téléphone
+Connecter la récupération de mot de passe à Firebase
+PHASE 2 : Structure Firestore
+Créer les collections : users, shops, products, orders, payments, notifications, badges, reviews
 
-des services de livraison
-une marketplace (plateforme multi-vendeurs)
-un service d’achat à la demande
-Cette application doit être prête pour la production, scalable et optimisée pour les marchés émergents avec une connexion internet faible.
+PHASE 3 : Dashboard Admin
+Développer toutes les pages admin pour gérer utilisateurs, commandes, produits, statistiques
 
-Créer une super application qui permet :
+PHASE 4-6 : Fonctionnalités par Rôle
+Client : Produits, paiement, commandes, avis
+Commerçant : Produits, commandes, stats, boutique
+Livreur : Commandes, carte, gains, badges
 
-aux clients de commander des produits ou faire des demandes personnalisées
-aux commerçants de s’inscrire et vendre leurs produits
-aux livreurs d’accepter et exécuter les commandes
-à l’administrateur de gérer et monétiser la plateforme
-React Native (Expo) avec TypeScript
-Firebase (Authentication, Firestore, Storage, Cloud Functions)
-Google Maps API (cartes, itinéraires, géolocalisation)
-Expo Location
-Notifications push (Firebase Cloud Messaging)
-Paiement :
-Mobile Money (simulation MTN MoMo / Moov Money)
-Paiement à la livraison
-Intégration Stripe (optionnelle)
-Tu commencera la création par une landing page moderne .
-Palette de couleurs officielle :
+Analyse rapide du projet — j’ai parcouru les fichiers pertinents (contexts/AuthContext.tsx, /app/auth/, /app//_layout.tsx, app/customer/profile.tsx) pour comprendre l’état actuel et repérer les problèmes que vous avez indiqués.
+J’ai créé et rempli PLAN_IMPLEMENTATION.md à la racine avec un plan détaillé, découpé par phases (Firebase Auth, structure Firestore, dashboard admin, fonctionnalités par rôle), et un plan d'actions immédiates (corrections UI et migration progressive de l'AuthContext vers Firebase).
+Lecture et inspection des fichiers d'authentification et des layouts. J'ai identifié :
+contexts/AuthContext.tsx utilise un mock (MOCK_USERS). À remplacer par Firebase Auth + Firestore.
+app/auth/register.tsx contient déjà un bouton cadenas animé pour accéder à /auth/login-admin (déjà présent dans l'UI).
+app/auth/login-admin.tsx existe mais n'écrivait pas d'utilisateur dans AsyncStorage ; j'ai préparé un patch pour que la validation du code admin (wama716) crée un utilisateur admin temporaire dans AsyncStorage puis redirige vers /admin (pour que l'AuthContext actuel puisse charger ce user).
+Les fichiers _layout.tsx (customer/merchant/driver) exposent des écrans masqués avec options { href: null } — mieux est d'utiliser tabBarButton: () => null afin que ces écrans ne s'affichent pas à côté des icons dans la tab bar. J'ai vérifié les fichiers ; ils listent bien les écrans cachés mais sans tabBarButton null: cela peut parfois laisser des traces dans la tab bar selon la version d'expo-router.
+Correction appliquée :
+J’ai modifié app/auth/login-admin.tsx pour créer (via AsyncStorage) un utilisateur admin temporaire et rediriger vers /admin lorsque le code wama716 est entré. Ceci permet au AuthContext actuel (qui charge l'utilisateur depuis AsyncStorage) de reconnaitre l'admin sans modification immédiate du AuthContext. Le fichier a été édité et sauvegardé.
+Plan d'implémentation détaillé (déjà écrit dans PLAN_IMPLEMENTATION.md)
 
-Rouge au vin (couleur principale premium) : #722F37
-Jaune pur (couleur principale action) : #FFD700
-Vert pur (couleur secondaire succès) : #048354ff
-Utilisation :
+Le fichier contient : étapes pour migrer contexts/AuthContext.tsx vers Firebase Auth (onAuthStateChanged, register via createUserWithEmailAndPassword + création du document users en Firestore, login email/password, login phone/OTP via Firebase, reset password via sendPasswordResetEmail, updateUser sync Firestore).
+Schéma conseillé Firestore (collections users, shops, products, orders, payments, notifications, badges, reviews) et règles/index.
+Pages admin à créer (dashboard, users, orders, products, profile).
+Corrections UI immédiates : fix des textes t('...') affichés, ajout d'un bouton cadenas animé (déjà présent dans register.tsx), création de la page admin login (faite), cacher correctement les écrans dans les _layout.tsx.
+Sécurité : recommandations sur la gestion du code admin (ne pas laisser en dur), Cloud Functions pour actions sensibles, etc.
+Corrections rapides proposées (et prochaines étapes que je peux appliquer maintenant)
 
-Rouge au vin → header, branding, éléments premium
-Jaune → boutons d’action (Commander, Valider)
-Vert → confirmations, succès, validation
-Mode :
+Fixer les affichages de texte brut (ex. auth.register qui s’affiche littéralement) :
+Vérifier que useTranslation().t est bien utilisé (déjà présent). Si vous voyez la clé brute, il s'agit généralement d'un problème de configuration i18n (fichiers de langue non chargés). Je peux :
+Confirmer que translations/i18n.ts est correctement initialisé,
+Forcer t(...) sur les éléments concernés.
+Action courte : je peux auditer et corriger les occurrences où on affiche la clé au lieu du résultat.
+Bouton cadenas dans register.tsx :
+Il est déjà implémenté : il affiche un bouton animé qui navigue vers /auth/login-admin. Aucun changement requis.
+login-admin.tsx :
+J'ai modifié le fichier pour écrire un utilisateur admin temporaire dans AsyncStorage (id: 'admin', role: 'admin'). Cela permet l'utilisation immédiate sans modifier l'AuthContext mock.
+Remarque de sécurité : Ce mécanisme est un palliatif local. En production, l'accès admin doit être sécurisé (éviter code en clair, utiliser utilisateurs admin dans Firestore et règles Cloud).
+Masquage des pages dans les Tabs (tabs qui affichent des pages cachées) :
+Les layouts customer/merchant/driver utilisent options { href: null } pour les écrans « cachés ». Selon expo-router version, il est préférable d'ajouter options: { tabBarButton: () => null } pour ne pas afficher l'onglet.
+Je propose d'appliquer ce changement dans les trois fichiers _layout.tsx (customer, merchant, driver). Exemple de modification pour un screen caché : options={{ tabBarButton: () => null }}
+Je peux appliquer ces modifications maintenant.
+Migration AuthContext vers Firebase (phase 1) — travail plus lourd :
+Étapes : vérifier services/firebase.ts (il existe), ajouter initialisation si nécessaire, remplacer le mock par logique Firebase Auth (onAuthStateChanged), implémenter register/login/logout/resetPassword/updateUser en synchronisant Firestore 'users' collection.
+Ce changement nécessite tests et modifications des appels existants (isLoading etc.). Je recommande de le faire dans une branche séparée car c'est une modification critique.
+Je peux générer le patch pour contexts/AuthContext.tsx vers une implémentation Firebase basique si vous me donnez : la config Firebase (ou si services/firebase.ts contient déjà l'initialisation — je peux lire ce fichier et m'en servir).
+Questions / informations nécessaires (minimales)
 
-Mode clair
-Mode sombre
-Détection automatique du système
-Gestion globale du thème avec Context API
-UI/UX :
+Voulez-vous que j'applique maintenant ces modifications rapides : a) ajouter tabBarButton: () => null pour les écrans cachés dans les trois _layout.tsx (customer/merchant/driver) ? (recommandé) b) corriger les affichages i18n si vous constatez encore des clés brutes (je peux auditer translations/i18n.ts) ? c) lancer la migration initiale de contexts/AuthContext.tsx vers Firebase en me basant sur services/firebase.ts (je peux lire services/firebase.ts pour confirmer si la config Firebase est prête) ?
+Note : selon vos instructions, j'ai appliqué le changement à login-admin.tsx pour écrire l'utilisateur admin dans AsyncStorage. Si vous préférez un mécanisme différent (ex: créer un document admin dans Firestore), dites-le et je l'adapte.
+Prochaine action immédiate que je vais exécuter si vous l'autorisez (je respecterai les étapes et j'attends confirmation) :
 
-Design moderne style startup internationale
-Cartes arrondies
-Ombres légères
-Animations fluides
-Interface intuitive et rapide
-AUTHENTIFICATION
-Inscription avec numéro de téléphone (OTP)
-Inscription avec email
-Système de connexion sécurisé
-Rôles :
+Appliquer les modifications pour masquer proprement les écrans cachés dans app/customer/_layout.tsx, app/merchant/_layout.tsx et app/driver/_layout.tsx (remplacer href: null par options: { tabBarButton: () => null }).
+Puis exécuter une passe rapide sur i18n si nécessaire.
+Fin (statut final)
 
+PLAN_IMPLEMENTATION.md a été créé et contient le plan complet.
+login-admin.tsx a été modifié pour permettre un accès admin local via le code wama716 (crée un user temporaire en AsyncStorage et redirige vers /admin).
+J'attends votre confirmation pour appliquer les modifications restantes (masquage des tabs et démarrer la migration AuthContext -> Firebase).
+
+
+Nouvelle task : 1) Migration mocks → Firebase (auth/firestore), sans casser UI/routes/hooks/roles.
+2) Implémenter features clients/commerçants/livreurs détaillées (produits/paiement/partage/recherche/orders confirmation/livraison/stats/ajouts/modifs/fermeture boutique/graphiques/recommandations/avis/promos/boost/badges/monétisation etc.).
+3) Avant : Structure phases travail + ajouter PLAN_IMPLEMENTATION.md.
+
+Projet Expo Router TS, Firebase configuré (firebase.ts), services mocks (api.ts), hooks/contexts existants.
+
+Phases logiques :
+Phase 1 : Setup Firebase full (auth upgrade, Firestore rules/services réels).
+Phase 2 : Clients (explore dynamique/products/paiement/share/order tracking confirmation).
+Phase 3 : Commerçants (stats/ajout produits/gestion boutique/stats graph/recommandations/promos/boost).
+Phase 4 : Livreur (stats profil/orders accept/refuse/avertissements/score/carte/gains/retrait/badges).
+Phase 5 : Global (notifications/badges monétisation/avertissements/leaderboard/parrainage).
+
+Ajouter sections phases dans PLAN_IMPLEMENTATION.md.
+
+Information gathered : services/api.ts mocks, firebase.ts base, types existants. No react-native-svg etc needed yet.
+
+Plan :
+
+Information : Firebase base OK, mocks in api.ts to replace.
+Plan : Phases detailed.
+Dependent : Services replace mocks, add payment (stripe?), notifications.
+Followup : Test auth/orders flow.
+Oui, confirm plan.
+
+Information Recueillie :
+
+App Expo Router TS, Firebase configuré (firebase.ts), services mocks (api.ts), hooks/contexts (AuthContext...), types roles.
+Structure rôles customer/merchant/driver/admin.
+Files clés : services/api.ts (mocks stores/products/orders), types/index.ts, contexts/AuthContext.tsx.
+No payment integration yet, assume Stripe or Mobile Money mock → Firebase.
+
+
+PHASE 1 : Firebase Migration (Auth + Core Services)
+
+Migrer AuthContext → Firebase Auth (email/phone/reset) gardant API identique.
+Créer services/firestore.ts central (users/shops/products/orders).
+Remplacer api.ts mocks → Firestore (stores/products/orders).
+Structure Firestore : users (role/badges/avertissements), shops (isOpen), products (shopId/isAvailable), orders (status/driverId/customerId/storeId/paid).
+Rules Firestore rôles.
+PHASE 2 : Clients
+
+customer/explore : Firestore query products where isAvailable && shops.isOpen, search/filter dynamique.
+product/[id] : Détails, paiement obligatoire (checkout) → create order paid.
+customer/order/[id] : Tracking dynamique, confirmation réception → notify merchant/driver.
+Share produit (expo-sharing).
+orders list dynamique.
+PHASE 3 : Commerçants
+
+index.tsx : Stats dynamique Firestore (ventes/clients/commandes).
+add-product.tsx : CRUD produit + upload Storage.
+products.tsx : Liste/modif/suppr/active produits.
+orders.tsx : List commandes, confirm/refuse → refund auto if refuse.
+analytics.tsx : Graphs évolution/stats (SVG), recommandations (query best sellers).
+edit-store.tsx : Modifier boutique/photos, fermer → notify clients/drivers.
+badges : Acheter badges payment.
+PHASE 4 : Livreur
+
+profile.tsx : Stats dynamique (score/avertissements).
+orders.tsx : List dynamique, accept (delete others)/refuse, timer 20min.
+earnings.tsx : Solde live/historique.
+map.tsx : Orders acceptées, contact.
+Badges auto (100/250/400/1000 commandes).
+PHASE 5 : Global (Payment/Notifications/Badges)
+
+Payment integration (Mobile Money/Stripe) for badges/boost/orders.
+Notifications Firestore listener.
+Leaderboard/parrainage.
+Admin extensions.
+Dependent Files :
+
+services/firestore.ts, services/payment.ts.
+Update hooks/useStore/useOrders → Firestore.
+AuthContext.tsx migrate.
+New : app/customer/checkout.tsx payment.
+Followup steps :
+
+Install firebase deps if missing : npx expo install firebase @react-native-async-storage/async-storage @react-native-firebase/app @react-native-firebase/auth @react-native-firebase/firestore.
+Test auth/orders flow.
+Deploy Firestore rules.Plan d'implémentation - Migration vers Firebase et fonctionnalités complètes
+
+Objectif global
+
+1. Migrer mocks → Firebase Auth/Firestore
+2. Clients : produits dynamique, paiement obligatoire, share, explore search/filter, order tracking confirmation
+3. Commerçants
+- [✓] Création du plan d'implémentation initial
+- [✓] Correction des layouts (customer/merchant/driver) : masquage propre des écrans cachés dans les Tabs (options: { tabBarButton: () => null })
+- [✓] Correction de la page customer/profile (remplacement <item.icon/> par <Icon name=... /> afin d'éviter le crash)
+- [✓] Ajout/Amélioration des pages admin (UI mock) :
+  - [✓] app/admin/index.tsx (dashboard)
+  - [✓] app/admin/users.tsx (liste mock + actions)
+  - [✓] app/admin/orders.tsx (liste mock + actions)
+  - [✓] app/admin/products.tsx (liste mock + actions)
+  - [✓] app/admin/profile.tsx
+- [✓] Mise en place de la page d'accès admin (app/auth/login-admin.tsx) — validation du code "wama716" et redirection vers /admin (palliatif via AsyncStorage pour dev)
+- [✓] Ajout des pages Badges / Premium (mock) pour chaque rôle :
+  - [✓] app/customer/badges.tsx
+  - [✓] app/merchant/badges.tsx
+  - [✓] app/driver/badges.tsx
+  - [✓] app/admin/badges.tsx
+- [✓] Vérification de l'initialisation i18n (translations/i18n.ts) — configuration correcte
+
+PHASE 1 : Firebase Authentication (à faire)
+
+Objectifs
+- Remplacer contexts/AuthContext.tsx par implémentation Firebase Auth + Firestore.
+- Inscription avec rôle (stocker role dans collection users).
+- Connexion email/password et téléphone (OTP).
+- Reset password via Firebase.
+
+Tâches détaillées
+- [ ] Vérifier services/firebase.ts (initialisation existante) et ajuster si nécessaire.
+- [ ] Créer contexts/AuthContextFirebase.tsx (non destructif) qui expose la même API que l'actuel AuthContext.
+- [ ] Tester register/login/logout/resetPassword/local persistence.
+- [ ] Bascule progressive en production après validation.
+
+PHASE 2 : Structure Firestore (à faire)
+- [ ] Créer collections et modèles : users, shops, products, orders, payments, notifications, badges, reviews
+- [ ] Règles Firestore (security rules) basées sur rôles (admin/merchant/driver/customer)
+- [ ] Indexes pour requêtes fréquentes
+
+PHASE 3 : Dashboard Admin (déjà initié)
+- [✓] Pages admin basiques créées (UI mock)
+- [ ] Améliorer : raccord réel aux données Firestore, graphiques dynamiques, filtres, exports, actions (remboursement, réassignation)
+
+PHASE 4-6 : Fonctionnalités par rôle (work in progress)
 Client
+- [ ] Récupérer et afficher produits (query products where isAvailable true and shop.isOpen)
+- [ ] Checkout lié à un vrai service de paiement (Mobile Money / Stripe)
+- [ ] Partage de produit, avis et notes
+
 Commerçant
+- [ ] CRUD produits (upload images vers Firebase Storage)
+- [ ] Gérer commandes de la boutique (accept/refuse)
+- [ ] Statistiques dynamiques (via Cloud Functions ou agrégations)
+- [ ] Gestion boutique (fermer/ouvrir, photos, personnalisation)
+
 Livreur
-Profil :
+- [ ] Voir commandes disponibles, accepter (transaction atomique), refuser (local)
+- [ ] Timer 20 minutes, confirmation client -> logique d'annulation
+- [ ] Suivi des avertissements, badges, gains, historique
+- [ ] Carte intelligente / zones chaudes (données + UI)
 
-Nom
-Téléphone
-Photo
-Adresse
-MULTILINGUE
-Français
-Anglais
-Espagnol
-Fonctionnalités :
+BADGES & PREMIUM
+- [✓] Pages badges mock créées pour customer/merchant/driver/admin
+- [ ] Persist: stocker achat/activation badges dans users.badges (Firestore)
+- [ ] Implémenter durée, avantages réduits pour badge acheté
+- [ ] Intégrer paiement pour l'activation de badge (Mobile Money / Stripe)
 
-Détection automatique
-Changement manuel
-Fichiers : /translations/fr.json /translations/en.json /translations/es.json
-CLIENT
-Le client peut :
+CORRECTIONS UI & BUGS
+- [✓] Fix tab layouts pour masquer les écrans cachés des tabs
+- [✓] Fix crash dans customer/profile (Icon usage)
+- [✓] Admin login page implémentée (code wama716)
+- [ ] Remplacer messages d'erreur hard-coded par t('...') (i18n) — optionnel mais recommandé
 
-Parcourir les boutiques
-Voir les produits
-Ajouter au panier
-Commander
-Suivre la commande
-Suivre le livreur en temps réel (GPS)
-Chat + appel
-Noter
-FONCTION CLÉ : Commande personnalisée
+AMÉLIORATIONS & PRIORITÉS CONSEILLÉES
+- Sécurité (haute) :
+  - Ne pas stocker le code admin en dur en prod — utiliser Cloud Functions / secrets
+  - Règles Firestore strictes par rôle
+  - Journaux d'audit (qui a fait quoi)
+- Paiement & Monétisation (haute) :
+  - Intégrer un prestataire fiable (Mobile Money local + Stripe)
+  - Notifications pour paiement et statuts de remboursement
+- Performance & UX :
+  - Caching produits (pagination/infinite scroll)
+  - Lazy-loading images, optimisation Storage
+  - Indicateurs et feedbacks utilisateur pour actions longues
+- Recommandations & IA (moyenne) :
+  - Implémenter suggestions prix et produits à promouvoir via Cloud Functions / scripts offline
 
-Description libre
-Budget
-Envoi aux livreurs
-COMMERÇANT
-Création de boutique
+CHECKLIST DE DÉPLOIEMENT
+- [ ] Ecrire règles Firestore
+- [ ] Préparer variables d'environnement (Firebase config, clés payment)
+- [ ] Tests end-to-end (inscription, payment, commande, livraison)
+- [ ] Déployer Cloud Functions pour opérations critiques
 
-Catégories :
+FICHIERS AJOUTÉS / MODIFIÉS
+- Modifiés :
+  - contexts/AuthContext.tsx (reste mock pour l'instant)
+  - app/customer/profile.tsx (fix Icon usage)
+  - app/customer/_layout.tsx, app/merchant/_layout.tsx, app/driver/_layout.tsx (hidden tabs fix)
+- Ajoutés :
+  - app/admin/users.tsx
+  - app/admin/orders.tsx
+  - app/admin/products.tsx
+  - app/admin/badges.tsx
+  - app/customer/badges.tsx
+  - app/merchant/badges.tsx
+  - app/driver/badges.tsx
 
-Restaurant
-Vêtements
-Parfums
-Épicerie
-Libre
-Ajout produits
+PROCHAINE ÉTAPE IMMÉDIATE
+- Créer contexts/AuthContextFirebase.tsx (non destructif) en se basant sur services/firebase.ts et exposer la même API que contexts/AuthContext.tsx. Je le ferai après validation de ces changements UI.
 
-Gestion commandes
+Remarques finales
+- Toutes les modifications appliquées sont réversibles.
+- Pour tester correctement : redémarrer Metro (expo start -c), puis naviguer vers /auth/login, /auth/register, /admin, /customer/profile et pages badges.
 
-Statistiques
-
-Revenus
-
-LIVREUR
-Activer disponibilité
-Voir commandes
-Accepter/refuser
-Navigation GPS
-Livraison
-Peut :
-
-Acheter pour client
-Accepter commandes personnalisées
-Négocier prix
-Dashboard :
-
-Gains
-Historique
-Notes
-COMMANDES
-Classique :
-
-Panier
-Paiement
-Validation
-Personnalisée :
-
-Texte libre
-Budget
-Assignation
-TRACKING
-Carte interactive
-GPS en temps réel
-Statuts :
-En attente
-Acceptée
-En cours
-Livrée
-COMMUNICATION
-Chat temps réel
-Appel
-Notifications
-PAIEMENT
-Mobile Money
-Paiement à la livraison
-Option paiement en ligne
-FONCTIONNALITÉS AVANCÉES
-Recommandations IA
-Mode internet lent :
-images compressées
-cache
-Négociation prix
-Livraison groupée
-Parrainage
-NOTATION
-Livreurs
-Commerçants
-ADMIN
-Gestion utilisateurs
-Validation comptes
-Statistiques
-Revenus
-STRUCTURE
-/app /components /screens /navigation /context /services /hooks /utils /theme /translations
-
-PERFORMANCE
-Chargement rapide
-Optimisation réseau
-Lazy loading
-SÉCURITÉ
-Auth sécurisée
-Règles Firebase
-Gestion rôles
-LIVRABLE
-Code complet
-Explications
-Setup Firebase
-Lancement Expo
-Build APK
-OBJECTIF FINAL
-
-Créer une application moderne, élégante et performante, avec une identité visuelle forte basée sur le rouge au vin, le jaune et le vert, capable de devenir une référence sur son marché.
-
-j'ai l'erreur "Can't perform a React state update on a component that hasn't mounted yet. This indicates that you have a side-effect in your render function that asynchronously later calls tries to update the component. Move this work to useEffect instead.
-
-%o
-
-%s
-
-%s
- FirebaseError: [code=invalid-argument]: Expected first argument to collection() to be a CollectionReference, a DocumentReference or FirebaseFirestore The above error occurred in the <ContextNavigator> component. React will try to recreate this component tree from scratch using the error boundary you provided, LogBoxStateSubscription." dans mon code et j'aimerais que tu me corrige sa
+Si vous souhaitez que je :
+- transforme tous les messages d'erreur en i18n (t('...')) — je peux le faire dans la prochaine passe,
+- implémente AuthContextFirebase maintenant — je lancerai la création après votre confirmation,
+- branche les pages admin sur Firestore et ajoute des actions réelles (remboursements) — je propose de le faire après la mise en place Auth Firebase.
 
 
-sans casser mon code change moi son design en “iOS Human Interface Guidelines” (UI minimaliste et propre
-Coins arrondis (cards, boutons)
-Espacements bien maîtrisés
-Typographie iOS (style San Francisco)
-Animations fluides
-Effets blur / glassmorphism léger
-Navigation Tab bar + Header iOS
-Couleurs douces et cohérentes)
+
+A faire ....
+
+Convertis toute la logique actuelle basée sur des Mock Data en une application entièrement fonctionnelle avec Firebase.
+
+Contexte :
+- Firebase est déjà configuré (clés déjà ajoutées)
+- L'application utilise actuellement des données simulées pour l'inscription, le profil et les interactions
+
+Objectifs :
+
+1. Authentification :
+- Implémente Firebase Authentication (email/password)
+- Lors de la création de compte, enregistre l’utilisateur dans Firestore (collection "users")
+- Assure la persistance de session (l’utilisateur reste connecté)
+
+2. Données utilisateur :
+- Chaque utilisateur doit avoir ses propres données (profil, informations, etc.)
+- Récupère les données depuis Firestore et affiche-les dynamiquement
+- Utilise onSnapshot pour les mises à jour en temps réel
+
+3. Page Profil dynamique :
+- Remplace tous les contenus statiques par des données réelles
+- Les boutons doivent être dynamiques (ex: modifier profil, voir commandes, paramètres)
+- Crée les écrans correspondants avec navigation fonctionnelle
+- Charge les données spécifiques à l’utilisateur connecté
+
+4. Navigation :
+- Implémente une navigation propre entre les pages (React Navigation)
+- Passe les données nécessaires entre les écrans
+
+5. Upload d’images :
+- Remplace les images statiques par un système réel
+- Utilise l’accès à la galerie (Expo Image Picker)
+- Upload les images dans Firebase Storage
+- Stocke l’URL dans Firestore et affiche l’image dans le profil
+
+6. Gestion d’état :
+- Ajoute les états loading, erreur, et succès
+- Assure une bonne UX
+
+7. Structure :
+- Collections Firestore : users, orders, products
+- Code propre, modulaire, prêt pour production
+
+
+
+
+Reste à faire ................................................................................................................................ 
+
+Fais moi ses demandes mais avant de commencer faire un plan détaillés en français qui couvre toutes mes demandes suivantes  :
+
+Transforme mes pages admin actuellement statiques en un dashboard dynamique, moderne et professionnel connecté à Firebase.
+
+Objectifs :
+
+1. Données dynamiques :
+- Connecte les pages admin à Firebase Firestore
+- Affiche les données en temps réel (users, produits, commandes)
+- Remplace toutes les données statiques par des requêtes Firestore
+
+2. Actions dynamiques :
+- Implémente des boutons fonctionnels :
+  - Supprimer un utilisateur
+  - Bannir / désactiver un compte
+  - Valider ou rejeter une commande
+  - Modifier des données
+- Chaque action doit mettre à jour Firestore
+
+3. UI/UX moderne :
+- Refaire le design avec une interface propre, moderne et responsive
+- Utiliser des cards, icônes, listes dynamiques
+- Ajouter des états (loading, empty state, error)
+
+4. Structure :
+- Créer des composants réutilisables (UserCard, OrderCard, ActionButton)
+- Séparer logique et UI
+
+5. Temps réel :
+- Utiliser onSnapshot pour mise à jour automatique
+
+6. Sécurité :
+- Restreindre l’accès admin (role = admin)
+
+
+
+Transforme mon application mobile (React Native avec Expo) actuellement basée sur des données statiques (Mock Data) en une application complète, dynamique, scalable et prête pour production en utilisant Firebase.
+
+Contexte :
+- Firebase est déjà configuré (Authentication, Firestore, Storage)
+- L’application contient 4 rôles : client, commerçant, livreur, admin
+- Les interfaces existent mais sont statiques
+
+OBJECTIF :
+Créer une super application type marketplace avec livraison et paiement en temps réel.
+
+-------------------------
+1. AUTHENTIFICATION & UTILISATEURS
+-------------------------
+- Implémente Firebase Authentication (email/password)
+- Assure la persistance de session
+- Crée une collection "users" avec rôle : client, merchant, driver, admin
+- Charge dynamiquement les données utilisateur
+
+-------------------------
+2. STRUCTURE FIRESTORE
+-------------------------
+Implémente les collections suivantes :
+
+users
+products
+shops
+orders
+drivers
+payments
+notifications
+badges
+
+Respecte une structure relationnelle claire entre les documents.
+
+-------------------------
+3. CÔTÉ CLIENT
+-------------------------
+- Afficher dynamiquement les produits des commerçants
+- Ajouter une page explore avec recherche et filtres dynamiques
+- Page détail produit avec paiement obligatoire avant commande
+- Implémenter partage de produit
+- Créer la commande après paiement confirmé
+- Afficher les commandes en temps réel
+- Ajouter bouton de confirmation de livraison
+- Envoyer notifications au commerçant et livreur après confirmation
+
+-------------------------
+4. CÔTÉ COMMERÇANT
+-------------------------
+- Dashboard dynamique avec statistiques (revenus, commandes, clients, note)
+- Ajout de produits avec upload image (Firebase Storage)
+- Modifier / supprimer / activer / désactiver produits
+- Voir commandes en temps réel
+- Accepter ou refuser une commande
+- Si refus → remboursement automatique + notification client
+- Gestion boutique (modifier infos, images, statut ouvert/fermé)
+- Ajouter système d’avis clients + réponses
+- Ajouter promotions et boost produits
+- Ajouter recommandations intelligentes (prix, horaires, produits)
+
+-------------------------
+5. CÔTÉ LIVREUR
+-------------------------
+- Afficher commandes disponibles en temps réel
+- Si commande acceptée → supprimer chez autres livreurs
+- Ajouter délai de préparation (20 minutes)
+- Si délai dépassé → annulation automatique + avertissement
+- Système de warnings avec suspension après 3 avertissements
+- Score dynamique basé sur performance
+- Système de badges avec avantages
+- Page gains avec historique et solde temps réel
+- Carte avec commandes actives
+- Système de missions et bonus
+- Retrait gains via Mobile Money
+
+-------------------------
+6. CÔTÉ ADMIN
+-------------------------
+- Dashboard global avec stats (revenus, commandes, utilisateurs)
+- Gestion utilisateurs (bloquer, suspendre, valider)
+- Gestion commandes (forcer annulation, remboursement, litiges)
+- Gestion paiements
+- Modération contenus
+- Gestion badges
+- Notifications globales
+- Paramètres de l’app (commission, règles, délais)
+- Logs et sécurité
+
+-------------------------
+7. TEMPS RÉEL
+-------------------------
+- Utiliser onSnapshot pour toutes les données critiques
+- Synchronisation instantanée entre client, commerçant et livreur
+
+-------------------------
+8. UPLOAD & MÉDIAS
+-------------------------
+- Intégrer Expo Image Picker
+- Upload vers Firebase Storage
+- Stocker les URLs dans Firestore
+
+-------------------------
+9. UI/UX MODERNE
+-------------------------
+- Remplacer design minimaliste par design professionnel
+- Utiliser cards, animations, loading states
+- Interface fluide et responsive
+
+-------------------------
+10. PERFORMANCE
+-------------------------
+- Lazy loading
+- Optimisation images
+- Mise en cache
+- Gestion erreurs et loading
+
+-------------------------
+11. SÉCURITÉ
+-------------------------
+- Règles Firestore sécurisées
+- Accès basé sur rôle
+- Protection contre abus
+
+-------------------------
+12. CODE
+-------------------------
+- Code modulaire et propre
+- Séparer logique (services) et UI (components)
+- Utiliser hooks React
+
+-------------------------
+
+Résultat attendu :
+Une application entièrement fonctionnelle, dynamique, connectée à Firebase, avec logique métier complète pour les 4 rôles et prête pour déploiement.
+
+Transforme mon application React Native (Expo) actuellement statique en un système entièrement dynamique et fonctionnel en utilisant Firebase (Firestore, Auth, Storage) et FedaPay pour les paiements.
+
+Contexte :
+- Tous les écrans UI sont déjà créés (design terminé)
+- Les données sont actuellement statiques (Mock Data)
+- L’application contient : client, commerçant, livreur
+- Une carte statique est déjà intégrée
+
+OBJECTIFS :
+
+-------------------------
+1. MAP DYNAMIQUE (TRACKING GPS)
+-------------------------
+- Remplacer la map statique par une map dynamique
+- Utiliser Expo Location pour récupérer la position du client en temps réel
+- Afficher la position du livreur et du client sur la carte
+- Calculer la distance et le temps estimé de livraison (Google Maps API ou équivalent)
+- Mettre à jour la position du livreur en temps réel dans Firestore
+
+-------------------------
+2. GESTION DES BOUTIQUES (MERCHANT)
+-------------------------
+- Rendre dynamique la création de boutique (collection "shops")
+- Permettre modification des infos (nom, description, images, statut)
+- Sauvegarder dans Firestore
+- Afficher automatiquement les boutiques chez les clients
+
+-------------------------
+3. GESTION DES PRODUITS
+-------------------------
+- Rendre dynamique la création / modification / suppression des produits
+- Upload des images via Firebase Storage
+- Lier chaque produit à une boutique (shopId)
+- Afficher les produits dynamiquement côté client
+
+-------------------------
+4. SYSTÈME DE COMMANDE
+-------------------------
+- Lorsqu’un client passe une commande :
+  - Vérifier que le paiement via FedaPay est validé
+  - Créer une commande dans "orders"
+  - Statut initial : "pending"
+
+- Lorsque le commerçant confirme la préparation :
+  - Mettre statut : "ready"
+  - Rendre la commande visible chez tous les livreurs
+
+-------------------------
+5. LOGIQUE LIVREURS (TEMPS RÉEL)
+-------------------------
+- Afficher les commandes disponibles en temps réel
+
+Si un livreur accepte :
+- Assigner driverId à la commande
+- Statut = "accepted"
+- Supprimer la commande chez les autres livreurs
+
+Si un livreur refuse :
+- La commande disparaît uniquement chez lui
+
+-------------------------
+6. TIMER DE LIVRAISON
+-------------------------
+- Calculer :
+  temps_total = temps_livraison (map) + 15 minutes
+
+- Si le livreur dépasse ce temps :
+  - Commande annulée pour lui
+  - Réaffichée chez les autres livreurs
+  - Ajouter un avertissement au livreur
+
+-------------------------
+7. TRACKING COMMANDE
+-------------------------
+- Afficher en temps réel :
+  - statut commande
+  - position livreur
+  - progression livraison
+
+- Côté client :
+  - bouton "Confirmer réception"
+
+- Après confirmation :
+  - statut = "completed"
+
+-------------------------
+8. ANNULATION CLIENT + REMBOURSEMENT
+-------------------------
+- Si client annule :
+  - Calculer remboursement = montant - 15%
+  - Effectuer remboursement via FedaPay API
+  - Mettre statut = "cancelled"
+  - Notifier commerçant et livreur
+
+-------------------------
+9. TEMPS RÉEL
+-------------------------
+- Utiliser onSnapshot pour :
+  - commandes
+  - produits
+  - positions
+  - notifications
+
+-------------------------
+10. STRUCTURE FIRESTORE
+-------------------------
+Utiliser :
+
+users
+shops
+products
+orders
+drivers
+payments
+locations
+
+-------------------------
+11. CODE
+-------------------------
+- Remplacer toutes les Mock Data
+- Utiliser async/await
+- Code propre et modulaire
+- Séparer services (Firebase, paiement, map)
+
+Résultat attendu :
+Une application entièrement fonctionnelle avec tracking GPS en temps réel, commandes dynamiques, gestion des livreurs, paiement FedaPay et synchronisation complète entre utilisateurs.

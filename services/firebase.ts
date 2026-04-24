@@ -2,6 +2,7 @@ import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 import { getAuth, type Auth } from 'firebase/auth';
 import { getStorage, type FirebaseStorage } from 'firebase/storage';
+import { getFunctions, type Functions } from 'firebase/functions';
 import { getMessaging, isSupported, type Messaging } from 'firebase/messaging';
 
 const firebaseConfig = {
@@ -25,6 +26,7 @@ let app: FirebaseApp | null = null;
 let db: Firestore | null = null;
 let auth: Auth | null = null;
 let storage: FirebaseStorage | null = null;
+let functions: Functions | null = null;
 
 if (isFirebaseConfigured()) {
   try {
@@ -32,6 +34,7 @@ if (isFirebaseConfigured()) {
     db = getFirestore(app);
     auth = getAuth(app);
     storage = getStorage(app);
+    functions = getFunctions(app, 'europe-west1');
   } catch (error) {
     console.warn('Firebase initialization failed:', error);
   }
@@ -48,4 +51,4 @@ export const getMessagingInstance = async (): Promise<Messaging | null> => {
   return null;
 };
 
-export { app, db, auth, storage, isFirebaseConfigured };
+export { app, db, auth, storage, functions, isFirebaseConfigured };

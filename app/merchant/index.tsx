@@ -7,24 +7,17 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  TrendingUp,
-  Package,
-  ShoppingBag,
-  DollarSign,
-  ArrowUpRight,
-  Plus,
-  Star,
-} from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { Colors } from '@/theme';
 import { useRouter } from 'expo-router';
 
 const stats = [
-  { label: 'Ventes aujourd\'hui', value: '45,000', icon: DollarSign, change: '+12%', color: Colors.green[500] },
-  { label: 'Commandes', value: '12', icon: ShoppingBag, change: '+5%', color: Colors.wine[500] },
-  { label: 'Produits', value: '48', icon: Package, change: '0%', color: Colors.yellow[500] },
-  { label: 'Note moyenne', value: '4.8', icon: Star, change: '+0.2', color: Colors.green[500] },
+{ label: `Ventes d'aujourd'hui`, value: '45,000', iconName: 'DollarSign' as const, change: '+12%', color: Colors.green[500] },
+  { label: 'Commandes', value: '12', iconName: 'ShoppingBag' as const, change: '+5%', color: Colors.blue[500] },
+  { label: 'Produits', value: '48', iconName: 'Package' as const, change: '0%', color: Colors.systemGray[500] },
+  { label: 'Note moyenne', value: '4.8', iconName: 'Star' as const, change: '+0.2', color: Colors.green[500] },
 ];
 
 const recentOrders = [
@@ -36,11 +29,12 @@ const recentOrders = [
 export default function MerchantDashboard() {
   const router = useRouter();
   const { colors } = useTheme();
+  const { user } = useAuth();
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'pending': return Colors.yellow[500];
-      case 'preparing': return Colors.wine[500];
+      case 'pending': return Colors.systemGray[500];
+      case 'preparing': return Colors.blue[500];
       case 'ready': return Colors.green[500];
       default: return Colors.gray[400];
     }
@@ -58,9 +52,9 @@ export default function MerchantDashboard() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={[styles.header, { backgroundColor: Colors.wine[500] }]}>
-          <Text style={styles.greeting}>Bonjour, Marie!</Text>
-          <Text style={styles.subtitle}>Voici l'activité de votre boutique</Text>
+        <View style={[styles.header, { backgroundColor: Colors.blue[500] }]}>
+        <Text style={styles.greeting}>Bonjour, {user?.name || 'Marchand'}!</Text>
+          <Text style={styles.subtitle}>Activité de votre boutique</Text>
         </View>
 
         <View style={styles.content}>
@@ -71,12 +65,12 @@ export default function MerchantDashboard() {
                 style={[styles.statCard, { backgroundColor: colors.card, borderColor: colors.border }]}
               >
                 <View style={[styles.statIcon, { backgroundColor: `${stat.color}20` }]}>
-                  <stat.icon size={20} color={stat.color} />
+                  <Icon name={stat.iconName!} size={20} color={stat.color} />
                 </View>
                 <Text style={[styles.statValue, { color: colors.text }]}>{stat.value}</Text>
                 <Text style={[styles.statLabel, { color: colors.textSecondary }]}>{stat.label}</Text>
                 <View style={styles.statChange}>
-                  <ArrowUpRight size={12} color={stat.change.startsWith('+') ? Colors.green[500] : Colors.gray[400]} />
+                  <Icon name="ArrowRight" size={12} color={stat.change.startsWith('+') ? Colors.green[500] : Colors.gray[400]} />
                   <Text style={[styles.changeText, { color: stat.change.startsWith('+') ? Colors.green[500] : Colors.gray[400] }]}>
                     {stat.change}
                   </Text>
@@ -89,7 +83,7 @@ export default function MerchantDashboard() {
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: colors.text }]}>Commandes récentes</Text>
               <TouchableOpacity onPress={() => router.push('/merchant/orders')}>
-                <Text style={[styles.seeAll, { color: Colors.wine[500] }]}>Voir tout</Text>
+                <Text style={[styles.seeAll, { color: Colors.blue[500] }]}>Voir tout</Text>
               </TouchableOpacity>
             </View>
 
@@ -104,7 +98,7 @@ export default function MerchantDashboard() {
                   <Text style={[styles.customerName, { color: colors.textSecondary }]}>{order.customer}</Text>
                 </View>
                 <View style={styles.orderMeta}>
-                  <Text style={[styles.orderAmount, { color: Colors.wine[500] }]}>
+                  <Text style={[styles.orderAmount, { color: Colors.blue[500] }]}>
                     {order.amount.toLocaleString()} FCFA
                   </Text>
                   <View style={[styles.statusBadge, { backgroundColor: `${getStatusColor(order.status)}20` }]}>
@@ -121,18 +115,18 @@ export default function MerchantDashboard() {
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Actions rapides</Text>
             <View style={styles.actionButtons}>
               <TouchableOpacity
-                style={[styles.actionButton, { backgroundColor: Colors.wine[500] }]}
+                style={[styles.actionButton, { backgroundColor: Colors.blue[500] }]}
                 onPress={() => router.push('/merchant/add-product')}
               >
-                <Plus size={24} color="#FFFFFF" />
+                <Icon name="Plus" size={24} color="#FFFFFF" />
                 <Text style={styles.actionText}>Ajouter un produit</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.actionButton, { backgroundColor: Colors.yellow[500] }]}
+                style={[styles.actionButton, { backgroundColor: Colors.systemGray[500] }]}
                 onPress={() => router.push('/merchant/edit-store')}
               >
-                <TrendingUp size={24} color={Colors.wine[500]} />
-                <Text style={[styles.actionText, { color: Colors.wine[500] }]}>Modifier boutique</Text>
+                <Icon name="TrendingUp" size={24} color={Colors.blue[500]} />
+                <Text style={[styles.actionText, { color: Colors.blue[500] }]}>Modifier boutique</Text>
               </TouchableOpacity>
             </View>
           </View>

@@ -10,18 +10,15 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  ArrowLeft,
-  Camera,
-  Plus,
-  X,
-  Check,
-} from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Colors } from '@/theme';
 import { useRouter } from 'expo-router';
 import { productsApi } from '@/services/api';
+import { useAuth } from '@/contexts/AuthContext';
 import type { ProductOption } from '@/types';
+import * as ImagePicker from 'expo-image-picker';
+import { uploadProductPhotoFromUri } from '@/services/upload';
 
 const categories = ['Plats', 'Entrées', 'Desserts', 'Boissons', 'Vêtements', 'Accessoires', 'Autres'];
 
@@ -37,6 +34,7 @@ export default function AddProductScreen() {
   const [preparationTime, setPreparationTime] = useState('');
   const [options, setOptions] = useState<ProductOption[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
 
   const handleAddOption = () => {
     setOptions([
@@ -94,6 +92,24 @@ export default function AddProductScreen() {
     setOptions(newOptions);
   };
 
+  const { user } = useAuth();
+
+  const pickPhoto = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permission refusée', 'Accès à la galerie requis');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (result.canceled || !result.assets?.[0]) return;
+    setPhotoUri(result.assets[0].uri);
+  };
+
   const handleSubmit = async () => {
     if (!name || !price || !category) {
       Alert.alert('Erreur', 'Veuillez remplir tous les champs obligatoires');
@@ -102,8 +118,8 @@ export default function AddProductScreen() {
 
     setIsSubmitting(true);
     try {
-      await productsApi.create({
-        storeId: '1',
+      const ref = await productsApi.create({
+        storeId: user?.storeId || 'default',
         name,
         description,
         price: parseInt(price, 10),
@@ -115,11 +131,22 @@ export default function AddProductScreen() {
         rating: 0,
         reviewCount: 0,
       });
+
+      const productId = (ref as any)?.id as string | undefined;
+      if (productId && photoUri) {
+        try {
+          const url = await uploadProductPhotoFromUri(productId, photoUri);
+          await productsApi.update(productId, { imageUrl: url });
+        } catch (e) {
+          console.warn('Upload product photo failed:', e);
+        }
+      }
+
       Alert.alert('Succès', 'Produit ajouté avec succès', [
         { text: 'OK', onPress: () => router.back() },
       ]);
     } catch (error) {
-      Alert.alert('Erreur', 'Impossible d\'ajouter le produit');
+      Alert.alert('Erreur', "Impossible d'ajouter le produit");
     } finally {
       setIsSubmitting(false);
     }
@@ -131,7 +158,7 @@ export default function AddProductScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <ArrowLeft size={24} color={colors.text} />
+          <Icon name="ArrowLeft" size={24} color={colors.text} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.text }]}>
           Nouveau produit
@@ -141,7 +168,7 @@ export default function AddProductScreen() {
           onPress={handleSubmit}
           disabled={!isValid || isSubmitting}
         >
-          <Check size={24} color={Colors.wine[500]} />
+          <Icon name="Check" size={24} color={Colors.blue[500]} />
         </TouchableOpacity>
       </View>
 
@@ -149,16 +176,16 @@ export default function AddProductScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        <TouchableOpacity style={styles.imageUpload}>
+        <TouchableOpacity style={styles.imageUpload} onPress={pickPhoto}>
           <View
             style={[
               styles.uploadBox,
-              { backgroundColor: Colors.wine[100], borderColor: Colors.wine[500] },
+              { backgroundColor: Colors.blue[100], borderColor: Colors.blue[500] },
             ]}
           >
-            <Camera size={40} color={Colors.wine[500]} />
-            <Text style={[styles.uploadText, { color: Colors.wine[500] }]}>
-              Ajouter une photo
+            <Icon name="Camera" size={40} color={Colors.blue[500]} />
+            <Text style={[styles.uploadText, { color: Colors.blue[500] }]}>
+              {photoUri ? 'Photo sélectionnée' : 'Ajouter une photo'}
             </Text>
           </View>
         </TouchableOpacity>
@@ -247,7 +274,7 @@ export default function AddProductScreen() {
                 style={[
                   styles.categoryChip,
                   {
-                    backgroundColor: category === cat ? Colors.wine[500] : colors.card,
+                    backgroundColor: category === cat ? Colors.blue[500] : colors.card,
                     borderColor: colors.border,
                   },
                 ]}
@@ -285,7 +312,7 @@ export default function AddProductScreen() {
             <Switch
               value={isFeatured}
               onValueChange={setIsFeatured}
-              trackColor={{ false: colors.border, true: Colors.yellow[500] }}
+              trackColor={{ false: colors.border, true: Colors.systemGray[500] }}
               thumbColor="#FFFFFF"
             />
           </View>
@@ -297,10 +324,10 @@ export default function AddProductScreen() {
               Options (suppléments)
             </Text>
             <TouchableOpacity
-              style={[styles.addOptionBtn, { backgroundColor: Colors.wine[500] }]}
+              style={[styles.addOptionBtn, { backgroundColor: Colors.blue[500] }]}
               onPress={handleAddOption}
             >
-              <Plus size={16} color="#FFFFFF" />
+              <Icon name="Plus" size={16} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
 
@@ -326,7 +353,7 @@ export default function AddProductScreen() {
                   style={styles.removeBtn}
                   onPress={() => handleRemoveOption(optionIndex)}
                 >
-                  <X size={20} color="#EF4444" />
+                  <Icon name="X" size={20} color="#EF4444" />
                 </TouchableOpacity>
               </View>
 
@@ -340,7 +367,7 @@ export default function AddProductScreen() {
                     onValueChange={(value) =>
                       handleUpdateOption(optionIndex, { required: value })
                     }
-                    trackColor={{ false: colors.border, true: Colors.wine[500] }}
+                    trackColor={{ false: colors.border, true: Colors.blue[500] }}
                     thumbColor="#FFFFFF"
                   />
                 </View>
@@ -353,7 +380,7 @@ export default function AddProductScreen() {
                     onValueChange={(value) =>
                       handleUpdateOption(optionIndex, { multiple: value })
                     }
-                    trackColor={{ false: colors.border, true: Colors.wine[500] }}
+                    trackColor={{ false: colors.border, true: Colors.blue[500] }}
                     thumbColor="#FFFFFF"
                   />
                 </View>
@@ -393,16 +420,16 @@ export default function AddProductScreen() {
                     style={styles.removeChoiceBtn}
                     onPress={() => handleRemoveChoice(optionIndex, choiceIndex)}
                   >
-                    <X size={16} color="#EF4444" />
+                    <Icon name="X" size={16} color="#EF4444" />
                   </TouchableOpacity>
                 </View>
               ))}
               <TouchableOpacity
-                style={[styles.addChoiceBtn, { borderColor: Colors.wine[500] }]}
+                style={[styles.addChoiceBtn, { borderColor: Colors.blue[500] }]}
                 onPress={() => handleAddChoice(optionIndex)}
               >
-                <Plus size={16} color={Colors.wine[500]} />
-                <Text style={[styles.addChoiceText, { color: Colors.wine[500] }]}>
+                <Icon name="Plus" size={16} color={Colors.blue[500]} />
+                <Text style={[styles.addChoiceText, { color: Colors.blue[500] }]}>
                   Ajouter un choix
                 </Text>
               </TouchableOpacity>

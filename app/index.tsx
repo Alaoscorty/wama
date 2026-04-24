@@ -7,24 +7,18 @@ import {
   TouchableOpacity,
   Animated,
   Platform,
+  Image,
+  ImageBackground,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  ShoppingBag,
-  Truck,
-  Store,
-  Zap,
-  MapPin,
-  Shield,
-  MessageCircle,
-  ChevronRight,
-  Star,
-} from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Colors } from '@/theme';
 import { useTranslation } from 'react-i18next';
 import { StatusBar } from 'expo-status-bar';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Redirect } from 'expo-router';
 
 export default function LandingPage() {
   const router = useRouter();
@@ -53,50 +47,59 @@ export default function LandingPage() {
         useNativeDriver: true,
       }),
     ]).start();
-  }, [fadeAnim, slideAnim, scaleAnim]);
+  }, []);
 
-  const features = [
+  const steps = [
     {
-      icon: Zap,
-      title: t('landing.feature1Title'),
-      description: t('landing.feature1Desc'),
-      color: Colors.yellow[500],
+      icon: 'ShoppingBag' as const,
+      title: 'Commandez facilement',
+      description: 'Parcourez les boutiques et ajoutez vos produits en quelques secondes.',
     },
     {
-      icon: MapPin,
-      title: t('landing.feature2Title'),
-      description: t('landing.feature2Desc'),
-      color: Colors.wine[500],
+      icon: 'Edit' as const,
+      title: 'Faites une demande',
+      description: 'Décrivez ce dont vous avez besoin, même si le produit n’existe pas.',
     },
     {
-      icon: Shield,
-      title: t('landing.feature3Title'),
-      description: t('landing.feature3Desc'),
-      color: Colors.green[500],
+      icon: 'Truck' as const,
+      title: 'Suivez la livraison',
+      description: 'Un livreur accepte et vous suivez en temps réel sur la carte.',
     },
     {
-      icon: MessageCircle,
-      title: t('landing.feature4Title'),
-      description: t('landing.feature4Desc'),
-      color: Colors.yellow[500],
+      icon: 'Check' as const,
+      title: 'Recevez et payez',
+      description: 'Paiement simple avec Mobile Money ou à la livraison.',
     },
-  ];
-
-  const stats = [
-    { value: '50K+', label: 'Utilisateurs' },
-    { value: '10K+', label: 'Commerçants' },
-    { value: '5K+', label: 'Livreurs' },
-    { value: '1M+', label: 'Livraisons' },
   ];
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar style="light" />
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        <View style={styles.heroSection}>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+
+        {/* HERO AVEC IMAGE */}
+        
+          <Animated.View
+          style={[
+            styles.ctaContainer,
+            {
+              opacity: fadeAnim,
+              transform: [{ scale: scaleAnim }],
+            },
+          ]}
+        >
+          <TouchableOpacity
+            onPress={() => router.push('/auth/register')}
+            activeOpacity={0.8}
+          >
+            <ImageBackground
+          source={require('@/assets/images/hero-bg.png')}
+          style={styles.heroSection}
+          imageStyle={styles.heroImage}
+        >
+          <View style={styles.overlay} />
+
           <Animated.View
             style={[
               styles.heroContent,
@@ -106,156 +109,80 @@ export default function LandingPage() {
               },
             ]}
           >
-            <View style={styles.logoContainer}>
-              <View style={styles.logoCircle}>
-                <ShoppingBag size={40} color="#FFFFFF" />
-              </View>
-              <Text style={styles.appName}>WAMA</Text>
+            <View style={styles.logoCircle}>
+              <Image
+                source={require('@/assets/images/logoo.png')}
+                style={styles.logoImage}
+                resizeMode="contain"
+              />
             </View>
 
-            <Text style={styles.heroTitle}>{t('landing.heroTitle')}</Text>
-            <Text style={styles.heroSubtitle}>{t('landing.heroSubtitle')}</Text>
-          </Animated.View>
+            <Text style={styles.heroTitle}>
+              Découvrez WAMA
+            </Text>
 
-          <Animated.View
-            style={[
-              styles.ctaContainer,
-              {
-                opacity: fadeAnim,
-                transform: [{ scale: scaleAnim }],
-              },
-            ]}
-          >
-            <TouchableOpacity
-              style={styles.primaryButton}
-              onPress={() => router.push('/auth/login')}
-              activeOpacity={0.8}
+            <Text style={styles.heroSubtitle}>
+              Commandez, faites livrer et achetez tout ce dont vous avez besoin en quelques minutes.
+            </Text>
+          </Animated.View>
+        </ImageBackground>
+          </TouchableOpacity>
+        </Animated.View>
+        {/* TUTORIEL */}
+        <View style={styles.stepsContainer}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            Comment ça marche ?
+          </Text>
+
+          {steps.map((step, index) => (
+            <Animated.View
+              key={index}
+              style={[
+                styles.iosStepCard,
+                {
+                  backgroundColor: colors.card,
+                  opacity: fadeAnim,
+                  transform: [{ translateY: slideAnim }],
+                },
+              ]}
             >
-              <ShoppingBag size={20} color={Colors.wine[500]} />
-              <Text style={styles.primaryButtonText}>{t('landing.customerCTA')}</Text>
-              <ChevronRight size={20} color={Colors.wine[500]} />
-            </TouchableOpacity>
-
-            <View style={styles.secondaryButtons}>
-              <TouchableOpacity
-                style={styles.secondaryButton}
-                onPress={() => router.push('/auth/login')}
-                activeOpacity={0.8}
-              >
-                <Store size={18} color={Colors.yellow[500]} />
-                <Text style={styles.secondaryButtonText}>{t('landing.merchantCTA')}</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.secondaryButton}
-                onPress={() => router.push('/auth/login')}
-                activeOpacity={0.8}
-              >
-                <Truck size={18} color={Colors.green[500]} />
-                <Text style={styles.secondaryButtonText}>{t('landing.driverCTA')}</Text>
-              </TouchableOpacity>
-            </View>
-          </Animated.View>
-        </View>
-
-        <View style={[styles.featuresSection, { backgroundColor: colors.surface }]}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            {t('landing.featuresTitle')}
-          </Text>
-
-          <View style={styles.featuresGrid}>
-            {features.map((feature, index) => (
-              <Animated.View
-                key={index}
-                style={[
-                  styles.featureCard,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: colors.border,
-                    opacity: fadeAnim,
-                    transform: [
-                      {
-                        translateY: slideAnim.interpolate({
-                          inputRange: [0, 50],
-                          outputRange: [0, 30 + index * 10],
-                        }),
-                      },
-                    ],
-                  },
-                ]}
-              >
-                <View style={[styles.featureIcon, { backgroundColor: `${feature.color}20` }]}>
-                  <feature.icon size={24} color={feature.color} />
+              <View style={styles.stepHeader}>
+                <View style={styles.stepNumber}>
+                  <Text style={styles.stepNumberText}>{index + 1}</Text>
                 </View>
-                <Text style={[styles.featureTitle, { color: colors.text }]}>
-                  {feature.title}
-                </Text>
-                <Text style={[styles.featureDescription, { color: colors.textSecondary }]}>
-                  {feature.description}
-                </Text>
-              </Animated.View>
-            ))}
-          </View>
-        </View>
-
-        <View style={[styles.statsSection, { backgroundColor: Colors.wine[500] }]}>
-          <View style={styles.statsGrid}>
-            {stats.map((stat, index) => (
-              <View key={index} style={styles.statItem}>
-                <Text style={styles.statValue}>{stat.value}</Text>
-                <Text style={styles.statLabel}>{stat.label}</Text>
+                <Icon name={step.icon} size={22} color="#007AFF" />
               </View>
-            ))}
-          </View>
+
+              <Text style={[styles.stepTitle, { color: colors.text }]}>
+                {step.title}
+              </Text>
+
+              <Text style={[styles.stepDescription, { color: colors.textSecondary }]}>
+                {step.description}
+              </Text>
+            </Animated.View>
+          ))}
         </View>
 
-        <View style={[styles.reviewsSection, { backgroundColor: colors.surface }]}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Ils nous font confiance
-          </Text>
-
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.reviewsScroll}
-          >
-            {[1, 2, 3].map((review) => (
-              <View
-                key={review}
-                style={[styles.reviewCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-              >
-                <View style={styles.reviewStars}>
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <Star key={star} size={14} fill={Colors.yellow[500]} color={Colors.yellow[500]} />
-                  ))}
-                </View>
-                <Text style={[styles.reviewText, { color: colors.textSecondary }]}>
-                  &quot;Service impeccable ! La livraison était rapide et le livreur très professionnel.&quot;
-                </Text>
-                <Text style={[styles.reviewAuthor, { color: colors.text }]}>
-                  - Marie K.
-                </Text>
-              </View>
-            ))}
-          </ScrollView>
-        </View>
-
-        <View style={[styles.footerSection, { backgroundColor: Colors.wine[900] }]}>
-          <Text style={styles.footerTitle}>Prêt à commencer ?</Text>
-          <Text style={styles.footerSubtitle}>
-            Rejoignez la communauté Wassa Wassa dès maintenant
-          </Text>
-
+        {/* CTA */}
+        <Animated.View
+          style={[
+            styles.ctaContainer,
+            {
+              opacity: fadeAnim,
+              transform: [{ scale: scaleAnim }],
+            },
+          ]}
+        >
           <TouchableOpacity
-            style={styles.footerButton}
-            onPress={() => router.push('/auth/login')}
+            style={styles.primaryButton}
+            onPress={() => router.push('/auth/register')}
             activeOpacity={0.8}
           >
-            <Text style={styles.footerButtonText}>Créer un compte gratuit</Text>
+            <Text style={styles.primaryButtonText}>Commencer</Text>
           </TouchableOpacity>
+        </Animated.View>
 
-          <Text style={styles.footerCopyright}>© 2025 Wassa Wassa. Tous droits réservés.</Text>
-        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -265,239 +192,138 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+
   scrollContent: {
-    flexGrow: 1,
+    padding: 20,
+    paddingBottom: 40,
   },
+
   heroSection: {
-    padding: 24,
-    paddingTop: Platform.OS === 'ios' ? 60 : 40,
-    backgroundColor: Colors.wine[500],
+    height: 350,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 20,
+    borderRadius: 24,
+    overflow: 'hidden',
   },
+
+  heroImage: {
+    borderRadius: 24,
+  },
+
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+  },
+
   heroContent: {
     alignItems: 'center',
+    paddingHorizontal: 20,
+    
   },
-  logoContainer: {
-    alignItems: 'center',
-    marginBottom: 32,
-  },
+
   logoCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: Colors.yellow[500],
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    backgroundColor: 'rgba(255,255,255,0.2)',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-      },
-      android: {
-        elevation: 8,
-      },
-    }),
   },
-  appName: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.5,
+
+  logoImage: {
+    width: 40,
+    height: 40,
   },
+
   heroTitle: {
-    fontSize: 36,
-    fontWeight: '800',
-    color: '#FFFFFF',
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#fff',
     textAlign: 'center',
-    marginBottom: 16,
-    lineHeight: 44,
+    marginBottom: 10,
   },
+
   heroSubtitle: {
-    fontSize: 16,
-    color: 'rgba(255,255,255,0.8)',
+    fontSize: 15,
+    color: 'rgba(255,255,255,0.9)',
     textAlign: 'center',
-    lineHeight: 24,
-    maxWidth: 320,
+    lineHeight: 22,
   },
-  ctaContainer: {
-    marginTop: 32,
+
+  stepsContainer: {
+    marginTop: 10,
   },
-  primaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.yellow[500],
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    borderRadius: 16,
-    gap: 8,
+
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    marginBottom: 20,
+  },
+
+  iosStepCard: {
+    padding: 18,
+    borderRadius: 20,
+    marginBottom: 16,
     ...Platform.select({
       ios: {
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.2,
-        shadowRadius: 8,
+        shadowOpacity: 0.08,
+        shadowRadius: 12,
       },
       android: {
-        elevation: 4,
+        elevation: 3,
       },
     }),
   },
-  primaryButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.wine[500],
-  },
-  secondaryButtons: {
+
+  stepHeader: {
     flexDirection: 'row',
-    gap: 12,
-    marginTop: 12,
+    justifyContent: 'space-between',
+    marginBottom: 10,
   },
-  secondaryButton: {
-    flex: 1,
-    flexDirection: 'row',
+
+  stepNumber: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#E5E5EA',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    gap: 8,
   },
-  secondaryButtonText: {
+
+  stepNumberText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#FFFFFF',
   },
-  featuresSection: {
-    padding: 24,
-    paddingVertical: 40,
-  },
-  sectionTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    marginBottom: 24,
-    textAlign: 'center',
-  },
-  featuresGrid: {
-    gap: 16,
-  },
-  featureCard: {
-    padding: 20,
-    borderRadius: 16,
-    borderWidth: 1,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
-  },
-  featureIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  featureTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+
+  stepTitle: {
+    fontSize: 17,
+    fontWeight: '600',
     marginBottom: 4,
   },
-  featureDescription: {
+
+  stepDescription: {
     fontSize: 14,
     lineHeight: 20,
   },
-  statsSection: {
-    paddingVertical: 32,
+
+  ctaContainer: {
+    marginTop: 30,
   },
-  statsGrid: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingHorizontal: 16,
-  },
-  statItem: {
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: Colors.yellow[500],
-  },
-  statLabel: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.8)',
-    marginTop: 4,
-  },
-  reviewsSection: {
-    padding: 24,
-    paddingVertical: 40,
-  },
-  reviewsScroll: {
-    paddingRight: 24,
-    gap: 16,
-  },
-  reviewCard: {
-    width: 280,
-    padding: 20,
-    borderRadius: 16,
-    borderWidth: 1,
-    marginRight: 16,
-  },
-  reviewStars: {
-    flexDirection: 'row',
-    gap: 4,
-    marginBottom: 12,
-  },
-  reviewText: {
-    fontSize: 14,
-    lineHeight: 20,
-    marginBottom: 12,
-  },
-  reviewAuthor: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  footerSection: {
-    padding: 32,
-    alignItems: 'center',
-  },
-  footerTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  footerSubtitle: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.7)',
-    textAlign: 'center',
-    marginBottom: 24,
-  },
-  footerButton: {
-    backgroundColor: Colors.yellow[500],
+
+  primaryButton: {
+    backgroundColor: '#007AFF',
     paddingVertical: 16,
-    paddingHorizontal: 32,
-    borderRadius: 12,
-    marginBottom: 24,
+    borderRadius: 14,
+    alignItems: 'center',
   },
-  footerButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.wine[500],
-  },
-  footerCopyright: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.5)',
+
+  primaryButtonText: {
+    color: '#fff',
+    fontSize: 17,
+    fontWeight: '600',
   },
 });

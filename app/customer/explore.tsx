@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -9,50 +9,16 @@ import {
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Search, Star, Filter } from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Colors } from '@/theme';
 import { useRouter } from 'expo-router';
 import type { Product } from '@/types';
+import { productsApi } from '@/services/firestore';
+import { useDebounce } from '@/hooks/useDebounce';
+import { Skeleton } from '@/components/Skeleton';
 
-const mockProducts: Product[] = [
-  {
-    id: '1',
-    storeId: '1',
-    name: 'Poulet braisé',
-    description: 'Poulet braisé avec alloco',
-    price: 5000,
-    category: 'Plats',
-    isAvailable: true,
-    isFeatured: true,
-    rating: 4.8,
-    reviewCount: 156,
-  },
-  {
-    id: '2',
-    storeId: '1',
-    name: 'Attiéké poisson',
-    description: 'Attiéké avec poisson braisé',
-    price: 3500,
-    category: 'Plats',
-    isAvailable: true,
-    isFeatured: false,
-    rating: 4.6,
-    reviewCount: 89,
-  },
-  {
-    id: '3',
-    storeId: '2',
-    name: 'Robe élégante',
-    description: 'Robe de soirée moderne',
-    price: 25000,
-    category: 'Robes',
-    isAvailable: true,
-    isFeatured: true,
-    rating: 4.5,
-    reviewCount: 45,
-  },
-];
+// Products loaded from DB
 
 const filters = ['Tout', 'Restaurants', 'Vêtements', 'Épicerie', 'Pharmacie'];
 
@@ -61,13 +27,61 @@ export default function ExploreScreen() {
   const { colors } = useTheme();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('Tout');
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const debouncedQuery = useDebounce(searchQuery.trim().toLowerCase(), 400);
+
+  useEffect(() => {
+    let mounted = true;
+    setLoading(true);
+    setError('');
+    productsApi
+      .getAvailable()
+      .then((rows) => {
+        if (!mounted) return;
+        setProducts(rows);
+      })
+      .catch((e) => {
+        console.warn('Explore load products failed:', e);
+        if (!mounted) return;
+        setError('Impossible de charger les produits');
+      })
+      .finally(() => {
+        if (!mounted) return;
+        setLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = debouncedQuery;
+    const byText = q
+      ? products.filter((p) => (p.name || '').toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q))
+      : products;
+
+    if (activeFilter === 'Tout') return byText;
+
+    const map: Record<string, string> = {
+      Restaurants: 'restaurant',
+      'Vêtements': 'clothing',
+      'Épicerie': 'grocery',
+      Pharmacie: 'pharmacy',
+    };
+    const key = map[activeFilter];
+    if (!key) return byText;
+    return byText.filter((p) => (p.category || '').toLowerCase().includes(key));
+  }, [products, debouncedQuery, activeFilter]);
 
   const renderProductCard = ({ item }: { item: Product }) => (
     <TouchableOpacity
       style={[styles.productCard, { backgroundColor: colors.card, borderColor: colors.border }]}
       onPress={() => router.push(`/customer/product/${item.id}`)}
     >
-      <View style={[styles.productImage, { backgroundColor: Colors.wine[100] }]} />
+      <View style={[styles.productImage, { backgroundColor: Colors.blue[100] }]} />
       
       <View style={styles.productInfo}>
         <Text style={[styles.productName, { color: colors.text }]} numberOfLines={1}>
@@ -78,11 +92,11 @@ export default function ExploreScreen() {
         </Text>
         
         <View style={styles.productFooter}>
-          <Text style={[styles.productPrice, { color: Colors.wine[500] }]}>
+          <Text style={[styles.productPrice, { color: Colors.blue[500] }]}>
             {item.price.toLocaleString()} FCFA
           </Text>
           <View style={styles.ratingContainer}>
-            <Star size={12} fill={Colors.yellow[500]} color={Colors.yellow[500]} />
+<Icon name="Star" size={12} color={Colors.systemGray[500]} />
             <Text style={[styles.rating, { color: colors.text }]}>{item.rating}</Text>
           </View>
         </View>
@@ -94,7 +108,7 @@ export default function ExploreScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
         <View style={[styles.searchContainer, { backgroundColor: colors.input, borderColor: colors.border }]}>
-          <Search size={20} color={colors.textMuted} />
+<Icon name="Search" size={20} color={colors.textMuted} />
           <TextInput
             style={[styles.searchInput, { color: colors.text }]}
             placeholder="Rechercher..."
@@ -105,7 +119,7 @@ export default function ExploreScreen() {
         </View>
         
         <TouchableOpacity style={[styles.filterButton, { backgroundColor: colors.input }]}>
-          <Filter size={20} color={colors.text} />
+<Icon name="Filter" size={20} color={colors.text} />
         </TouchableOpacity>
       </View>
 
@@ -120,7 +134,7 @@ export default function ExploreScreen() {
             style={[
               styles.filterChip,
               {
-                backgroundColor: activeFilter === filter ? Colors.wine[500] : colors.card,
+                backgroundColor: activeFilter === filter ? Colors.blue[500] : colors.card,
                 borderColor: colors.border,
               },
             ]}
@@ -139,12 +153,46 @@ export default function ExploreScreen() {
       </ScrollView>
 
       <FlatList
-        data={mockProducts}
+        data={filtered}
         renderItem={renderProductCard}
         keyExtractor={(item) => item.id}
         numColumns={2}
         contentContainerStyle={styles.productsList}
         columnWrapperStyle={styles.columnWrapper}
+        ListEmptyComponent={
+          loading ? (
+            <View style={{ paddingTop: 8, gap: 16 }}>
+              <View style={styles.columnWrapper}>
+                <View style={[styles.productCard, { borderColor: colors.border }]}>
+                  <Skeleton height={120} radius={0} />
+                  <View style={{ padding: 12, gap: 8 }}>
+                    <Skeleton height={12} width="70%" />
+                    <Skeleton height={10} width="90%" />
+                    <Skeleton height={12} width="40%" />
+                  </View>
+                </View>
+                <View style={[styles.productCard, { borderColor: colors.border }]}>
+                  <Skeleton height={120} radius={0} />
+                  <View style={{ padding: 12, gap: 8 }}>
+                    <Skeleton height={12} width="70%" />
+                    <Skeleton height={10} width="90%" />
+                    <Skeleton height={12} width="40%" />
+                  </View>
+                </View>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.emptyContainer}>
+              <Icon name="Package" size={48} color={colors.textMuted} />
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                {error ? error : 'Aucun produit trouvé'}
+              </Text>
+              <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
+                {error ? 'Réessayez plus tard' : 'Essayez une autre recherche'}
+              </Text>
+            </View>
+          )
+        }
       />
     </SafeAreaView>
   );
@@ -242,4 +290,22 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
+  emptyContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 48,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emptySubtitle: {
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
 });
+

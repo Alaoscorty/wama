@@ -9,16 +9,7 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  ArrowLeft,
-  MapPin,
-  CreditCard,
-  Wallet,
-  Banknote,
-  ChevronRight,
-  Tag,
-  Check,
-} from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useCart } from '@/contexts/CartContext';
 import { Colors } from '@/theme';
@@ -27,10 +18,10 @@ import { ordersApi } from '@/services/api';
 import { useAuth } from '@/contexts/AuthContext';
 import type { PaymentMethod } from '@/types';
 
-const paymentMethods: { key: PaymentMethod; label: string; icon: typeof Wallet }[] = [
-  { key: 'mobile_money', label: 'Mobile Money', icon: Wallet },
-  { key: 'cash_on_delivery', label: 'Paiement à la livraison', icon: Banknote },
-  { key: 'card', label: 'Carte bancaire', icon: CreditCard },
+const paymentMethods: { key: PaymentMethod; label: string; icon: string }[] = [
+{ key: 'mobile_money', label: 'Mobile Money', icon: 'Wallet' },
+{ key: 'cash_on_delivery', label: 'Paiement à la livraison', icon: 'Tag' },
+{ key: 'card', label: 'Carte bancaire', icon: 'Wallet' },
 ];
 
 export default function CheckoutScreen() {
@@ -43,6 +34,18 @@ export default function CheckoutScreen() {
   const [isApplyingPromo, setIsApplyingPromo] = useState(false);
   const [deliveryAddress, setDeliveryAddress] = useState(user?.address?.street || '');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPaymentWebview, setShowPaymentWebview] = useState(false);
+  const [paymentUrl, setPaymentUrl] = useState('');
+  const { handleNavigationStateChange } = useFedaPayCheckout(
+    (transactionId) => {
+      setShowPaymentWebview(false);
+      handlePlaceOrder(true, transactionId);
+    },
+    () => {
+      setShowPaymentWebview(false);
+      Alert.alert('Annulé', 'Paiement annulé');
+    }
+  );
 
   const handleApplyPromo = () => {
     if (!promoCode) return;
@@ -53,9 +56,34 @@ export default function CheckoutScreen() {
     }, 1000);
   };
 
-  const handlePlaceOrder = async () => {
+  const handlePlaceOrder = async (paymentConfirmed = false, transactionId?: string) => {
     if (!deliveryAddress) {
       Alert.alert('Erreur', 'Veuillez entrer une adresse de livraison');
+      return;
+    }
+
+    if (selectedPayment !== 'cash_on_delivery' && !paymentConfirmed) {
+      // Init FedaPay
+      const transaction: FedaPayTransaction = {
+        amount: total,
+        currency: 'XOF',
+        customer: {
+          email: user?.email || 'client@example.com',
+          firstname: user?.name?.split(' ')[0] || 'Client',
+          lastname: user?.name?.split(' ').slice(1).join(' ') || 'Anonyme',
+        },
+        description: 'Commande Wama Delivery',
+        reference: 'ORD' + Date.now(),
+        callback_url: 'wama://payment/callback',
+        items: items.map(item => ({
+          name: item.product.name,
+          quantity: item.quantity,
+          unit_price: item.product.price,
+        })),
+      };
+
+      setPaymentUrl(fedaPayService.createCheckoutUrl(transaction));
+      setShowPaymentWebview(true);
       return;
     }
 
@@ -74,7 +102,8 @@ export default function CheckoutScreen() {
         discount: 0,
         total,
         paymentMethod: selectedPayment,
-        paymentStatus: selectedPayment === 'cash_on_delivery' ? 'pending' : 'paid',
+        paymentStatus: paymentConfirmed ? 'paid' : selectedPayment === 'cash_on_delivery' ? 'pending' : 'pending',
+        paymentReference: transactionId,
         deliveryAddress: {
           id: 'addr_' + Date.now(),
           label: 'Livraison',
@@ -104,7 +133,7 @@ export default function CheckoutScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <ArrowLeft size={24} color={colors.text} />
+<Icon name="ArrowLeft" size={24} color={colors.text} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.text }]}>
           Validation de la commande
@@ -118,7 +147,7 @@ export default function CheckoutScreen() {
       >
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.sectionHeader}>
-            <MapPin size={20} color={Colors.wine[500]} />
+<Icon name="MapPin" size={20} color={Colors.blue[500]} />
             <Text style={[styles.sectionTitle, { color: colors.text }]}>
               Adresse de livraison
             </Text>
@@ -139,20 +168,20 @@ export default function CheckoutScreen() {
 
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.sectionHeader}>
-            <Wallet size={20} color={Colors.wine[500]} />
+<Icon name="Wallet" size={20} color={Colors.blue[500]} />
             <Text style={[styles.sectionTitle, { color: colors.text }]}>
               Mode de paiement
             </Text>
           </View>
           {paymentMethods.map((method) => {
-            const Icon = method.icon;
+const iconName = method.icon;
             const isSelected = selectedPayment === method.key;
             return (
               <TouchableOpacity
                 key={method.key}
                 style={[
                   styles.paymentOption,
-                  isSelected && { backgroundColor: `${Colors.wine[500]}10` },
+                  isSelected && { backgroundColor: `${Colors.blue[500]}10` },
                 ]}
                 onPress={() => setSelectedPayment(method.key)}
               >
@@ -160,15 +189,15 @@ export default function CheckoutScreen() {
                   <View
                     style={[
                       styles.paymentIcon,
-                      { backgroundColor: isSelected ? Colors.wine[500] : colors.input },
+                      { backgroundColor: isSelected ? Colors.blue[500] : colors.input },
                     ]}
                   >
-                    <Icon size={20} color={isSelected ? '#FFFFFF' : colors.textMuted} />
+<Icon name={iconName} size={20} color={isSelected ? '#FFFFFF' : colors.textMuted} />
                   </View>
                   <Text
                     style={[
                       styles.paymentLabel,
-                      { color: isSelected ? Colors.wine[500] : colors.text },
+                      { color: isSelected ? Colors.blue[500] : colors.text },
                     ]}
                   >
                     {method.label}
@@ -178,12 +207,12 @@ export default function CheckoutScreen() {
                   style={[
                     styles.radioButton,
                     {
-                      borderColor: isSelected ? Colors.wine[500] : colors.border,
-                      backgroundColor: isSelected ? Colors.wine[500] : 'transparent',
+                      borderColor: isSelected ? Colors.blue[500] : colors.border,
+                      backgroundColor: isSelected ? Colors.blue[500] : 'transparent',
                     },
                   ]}
                 >
-                  {isSelected && <Check size={14} color="#FFFFFF" />}
+{isSelected && <Icon name="Check" size={14} color="#FFFFFF" />}
                 </View>
               </TouchableOpacity>
             );
@@ -192,7 +221,7 @@ export default function CheckoutScreen() {
 
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.sectionHeader}>
-            <Tag size={20} color={Colors.wine[500]} />
+<Icon name="Tag" size={20} color={Colors.blue[500]} />
             <Text style={[styles.sectionTitle, { color: colors.text }]}>
               Code promo
             </Text>
@@ -212,7 +241,7 @@ export default function CheckoutScreen() {
             <TouchableOpacity
               style={[
                 styles.promoButton,
-                { backgroundColor: promoCode ? Colors.wine[500] : colors.textMuted },
+                { backgroundColor: promoCode ? Colors.blue[500] : colors.textMuted },
               ]}
               onPress={handleApplyPromo}
               disabled={!promoCode || isApplyingPromo}
@@ -254,7 +283,7 @@ export default function CheckoutScreen() {
           </View>
           <View style={[styles.summaryRow, styles.totalRow]}>
             <Text style={[styles.totalLabel, { color: colors.text }]}>Total</Text>
-            <Text style={[styles.totalValue, { color: Colors.wine[500] }]}>
+            <Text style={[styles.totalValue, { color: Colors.blue[500] }]}>
               {total.toLocaleString()} FCFA
             </Text>
           </View>
@@ -273,7 +302,7 @@ export default function CheckoutScreen() {
         <TouchableOpacity
           style={[
             styles.placeOrderButton,
-            { backgroundColor: isSubmitting ? colors.textMuted : Colors.wine[500] },
+            { backgroundColor: isSubmitting ? colors.textMuted : Colors.blue[500] },
           ]}
           onPress={handlePlaceOrder}
           disabled={isSubmitting}
@@ -281,7 +310,7 @@ export default function CheckoutScreen() {
           <Text style={styles.placeOrderText}>
             {isSubmitting ? 'Traitement...' : 'Commander'}
           </Text>
-          <ChevronRight size={20} color="#FFFFFF" />
+<Icon name="ChevronRight" size={20} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
     </SafeAreaView>

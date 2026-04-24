@@ -1,39 +1,135 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, Navigation, Phone, MessageCircle } from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Colors } from '@/theme';
 import { useRouter } from 'expo-router';
+import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import * as Location from 'expo-location';
+import { useAuth } from '@/contexts/AuthContext';
+import { driversService } from '@/services/drivers';
+import { shopsService } from '@/services/shops';
+import type { Store } from '@/types';
 
 export default function DriverMap() {
   const router = useRouter();
   const { colors } = useTheme();
+  const { user } = useAuth();
+  const [loading, setLoading] = useState(true);
+  const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [shops, setShops] = useState<Store[]>([]);
+
+  useEffect(() => {
+    let shopsUnsub: (() => void) | undefined;
+    let locSub: Location.LocationSubscription | null = null;
+
+    (async () => {
+      try {
+        shopsUnsub = shopsService.subscribeOpenShops(setShops);
+
+        const perm = await Location.requestForegroundPermissionsAsync();
+        if (perm.status !== 'granted') {
+          setLoading(false);
+          return;
+        }
+
+        const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const c = { latitude: current.coords.latitude, longitude: current.coords.longitude };
+        setCoords(c);
+        setLoading(false);
+
+        if (user?.id) {
+          void driversService.updateDriverLocation(user.id, {
+            latitude: c.latitude,
+            longitude: c.longitude,
+            timestamp: Date.now(),
+          });
+        }
+
+        locSub = await Location.watchPositionAsync(
+          { accuracy: Location.Accuracy.Balanced, timeInterval: 5000, distanceInterval: 10 },
+          (pos) => {
+            const next = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+            setCoords(next);
+            if (user?.id) {
+              void driversService.updateDriverLocation(user.id, {
+                latitude: next.latitude,
+                longitude: next.longitude,
+                timestamp: Date.now(),
+              });
+            }
+          }
+        );
+      } catch (e) {
+        console.warn('DriverMap init error:', e);
+        setLoading(false);
+      }
+    })();
+
+    return () => {
+      shopsUnsub?.();
+      locSub?.remove();
+    };
+  }, [user?.id]);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.mapPlaceholder}>
-        <TouchableOpacity
-          style={[styles.backBtn, { backgroundColor: colors.card }]}
-          onPress={() => router.back()}
-        >
-          <ArrowLeft size={24} color={colors.text} />
+        <TouchableOpacity style={[styles.backBtn, { backgroundColor: colors.card }]} onPress={() => router.back()}>
+          <Icon name="ArrowLeft" size={24} color={colors.text} />
         </TouchableOpacity>
-        
-        <View style={styles.mapCenter}>
-          <View style={[styles.mapPin, { backgroundColor: Colors.wine[500] }]}>
-            <Navigation size={32} color="#FFFFFF" />
+
+        {loading ? (
+          <View style={styles.mapCenter}>
+            <ActivityIndicator color={Colors.blue[500]} />
+            <Text style={[styles.mapText, { color: colors.text }]}>Chargement de la carte...</Text>
           </View>
-          <Text style={[styles.mapText, { color: colors.text }]}>Carte en cours de chargement...</Text>
-          <Text style={[styles.mapSubtext, { color: colors.textSecondary }]}>
-            Intégration Google Maps à venir
-          </Text>
-        </View>
+        ) : coords ? (
+          <MapView
+            provider={PROVIDER_GOOGLE}
+            style={StyleSheet.absoluteFillObject}
+            initialRegion={{
+              latitude: coords.latitude,
+              longitude: coords.longitude,
+              latitudeDelta: 0.02,
+              longitudeDelta: 0.02,
+            }}
+            showsUserLocation
+            followsUserLocation
+          >
+            <Marker
+              coordinate={coords}
+              title="Vous"
+              description="Position actuelle"
+              pinColor={Colors.blue[500]}
+            />
+            {shops
+              .filter((s) => !!s.address?.latitude && !!s.address?.longitude)
+              .map((s) => (
+                <Marker
+                  key={s.id}
+                  coordinate={{ latitude: s.address.latitude, longitude: s.address.longitude }}
+                  title={s.name}
+                  description={s.address.street}
+                  pinColor={Colors.green[500]}
+                />
+              ))}
+          </MapView>
+        ) : (
+          <View style={styles.mapCenter}>
+            <Text style={[styles.mapText, { color: colors.text }]}>Localisation indisponible</Text>
+            <Text style={[styles.mapSubtext, { color: colors.textSecondary }]}>
+              Autorisez l’accès à la localisation pour afficher la carte.
+            </Text>
+          </View>
+        )}
       </View>
 
       <View style={[styles.routePanel, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -45,12 +141,12 @@ export default function DriverMap() {
           
           <View style={styles.routeMeta}>
             <View style={styles.metaItem}>
-              <Text style={[styles.metaValue, { color: Colors.wine[500] }]}>2.5 km</Text>
+              <Text style={[styles.metaValue, { color: Colors.blue[500] }]}>2.5 km</Text>
               <Text style={[styles.metaLabel, { color: colors.textSecondary }]}>Distance</Text>
             </View>
             <View style={styles.metaDivider} />
             <View style={styles.metaItem}>
-              <Text style={[styles.metaValue, { color: Colors.wine[500] }]}>8 min</Text>
+              <Text style={[styles.metaValue, { color: Colors.blue[500] }]}>8 min</Text>
               <Text style={[styles.metaLabel, { color: colors.textSecondary }]}>Temps estimé</Text>
             </View>
           </View>
@@ -58,14 +154,14 @@ export default function DriverMap() {
 
         <View style={styles.actionButtons}>
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: Colors.green[500] }]}>
-            <Phone size={20} color="#FFFFFF" />
+            <Icon name="Phone" size={20} color="#FFFFFF" />
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: Colors.wine[500] }]}>
-            <MessageCircle size={20} color="#FFFFFF" />
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: Colors.blue[500] }]}>
+            <Icon name="MessageCircle" size={20} color="#FFFFFF" />
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.navigateBtn, { backgroundColor: Colors.yellow[500] }]}>
-            <Navigation size={20} color={Colors.wine[500]} />
-            <Text style={[styles.navigateText, { color: Colors.wine[500] }]}>Naviguer</Text>
+          <TouchableOpacity style={[styles.navigateBtn, { backgroundColor: Colors.systemGray[500] }]}>
+            <Icon name="Navigation" size={20} color={Colors.blue[500]} />
+            <Text style={[styles.navigateText, { color: Colors.blue[500] }]}>Naviguer</Text>
           </TouchableOpacity>
         </View>
       </View>

@@ -7,56 +7,78 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  ArrowLeft,
-  Phone,
-  MessageCircle,
-  Navigation,
-  Clock,
-  MapPin,
-} from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Colors } from '@/theme';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { ordersApi } from '@/services/api';
-import type { Order } from '@/types';
+import { ordersService } from '@/services/orders';
+import { driversService } from '@/services/drivers';
+import { usersApi } from '@/services/firestore';
+import type { Driver, Order, User } from '@/types';
 
 export default function TrackOrderScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const orderId = id || '';
   const { colors } = useTheme();
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [driverLocation, setDriverLocation] = useState({
-    latitude: 5.36,
-    longitude: -4.008,
-    address: 'Boulevard de la République, à 500m',
-  });
+  const [driver, setDriver] = useState<Driver | null>(null);
+  const [driverUser, setDriverUser] = useState<User | null>(null);
 
   useEffect(() => {
-    loadOrder();
-    const interval = setInterval(() => {
-      setDriverLocation((prev) => ({
-        ...prev,
-        latitude: prev.latitude + (Math.random() - 0.5) * 0.001,
-        longitude: prev.longitude + (Math.random() - 0.5) * 0.001,
-      }));
-    }, 5000);
-    return () => clearInterval(interval);
-  }, [id]);
+    if (!orderId) return;
+    let unsubOrder: (() => void) | undefined;
+    let unsubDriver: (() => void) | undefined;
 
-  const loadOrder = async () => {
-    setIsLoading(true);
-    const data = await ordersApi.getById(id);
-    setOrder(data);
-    setIsLoading(false);
-  };
+    (async () => {
+      setIsLoading(true);
+      const initial = await ordersService.getOrderById(orderId);
+      setOrder(initial);
+      setIsLoading(false);
+
+      unsubOrder = ordersService.subscribeToOrder(orderId, (o) => {
+        setOrder(o);
+      });
+    })().catch((e) => {
+      console.warn('Track load order failed:', e);
+      setIsLoading(false);
+    });
+
+    return () => {
+      unsubOrder?.();
+      unsubDriver?.();
+    };
+  }, [orderId]);
+
+  useEffect(() => {
+    if (!order?.driverId) {
+      setDriver(null);
+      setDriverUser(null);
+      return;
+    }
+
+    const unsub = driversService.subscribeToDriver(order.driverId, setDriver);
+    usersApi
+      .getById(order.driverId)
+      .then(setDriverUser)
+      .catch((e) => console.warn('Load driver user failed:', e));
+    return () => unsub();
+  }, [order?.driverId]);
+
+  const driverName = driverUser?.name || 'Livreur';
+  const driverInitial = (driverName?.trim()?.[0] || 'L').toUpperCase();
+  const driverRating = typeof driver?.rating === 'number' ? driver.rating : null;
+  const driverDeliveries = typeof driver?.totalDeliveries === 'number' ? driver.totalDeliveries : null;
+  const driverLocationText = driver?.currentLocation
+    ? `Lat ${driver.currentLocation.latitude.toFixed(5)}, Lng ${driver.currentLocation.longitude.toFixed(5)}`
+    : 'Position indisponible';
 
   if (isLoading || !order) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={Colors.wine[500]} />
+          <ActivityIndicator size="large" color={Colors.blue[500]} />
         </View>
       </SafeAreaView>
     );
@@ -66,7 +88,7 @@ export default function TrackOrderScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <ArrowLeft size={24} color="#FFFFFF" />
+          <Icon name="ArrowLeft" size={24} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Suivi de livraison</Text>
         <View style={{ width: 40 }} />
@@ -76,44 +98,45 @@ export default function TrackOrderScreen() {
         <View style={styles.mapBackground}>
           <View style={styles.routeLine} />
           <View style={[styles.marker, styles.pickupMarker]}>
-            <MapPin size={24} color={Colors.yellow[500]} />
+            <Icon name="MapPin" size={24} color={Colors.yellow[500]} />
           </View>
           <View style={[styles.marker, styles.driverMarker]}>
-            <Navigation size={24} color={Colors.wine[500]} />
+            <Icon name="Navigation" size={24} color={Colors.blue[500]} />
           </View>
           <View style={[styles.marker, styles.deliveryMarker]}>
-            <MapPin size={24} color={Colors.green[500]} />
+            <Icon name="MapPin" size={24} color={Colors.green[500]} />
           </View>
         </View>
 
         <View style={[styles.etaCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.etaHeader}>
-            <Clock size={20} color={Colors.wine[500]} />
+            <Icon name="Clock" size={20} color={Colors.blue[500]} />
             <Text style={[styles.etaTitle, { color: colors.text }]}>
               Arrivée estimée
             </Text>
           </View>
-          <Text style={[styles.etaTime, { color: Colors.wine[500] }]}>
+          <Text style={[styles.etaTime, { color: Colors.blue[500] }]}>
             12 min
           </Text>
           <Text style={[styles.etaAddress, { color: colors.textSecondary }]}>
-            {driverLocation.address}
+            {driverLocationText}
           </Text>
         </View>
       </View>
 
       <View style={[styles.driverCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <View style={styles.driverInfo}>
-          <View style={[styles.driverAvatar, { backgroundColor: Colors.wine[100] }]}>
-            <Text style={styles.driverInitial}>K</Text>
+          <View style={[styles.driverAvatar, { backgroundColor: Colors.blue[100] }]}>
+            <Text style={styles.driverInitial}>{driverInitial}</Text>
           </View>
           <View style={styles.driverDetails}>
             <Text style={[styles.driverName, { color: colors.text }]}>
-              Koffi Yao
+              {driverName}
             </Text>
             <View style={styles.ratingRow}>
               <Text style={[styles.driverRating, { color: colors.textSecondary }]}>
-                ⭐ 4.9 (234 livraisons)
+                ⭐ {driverRating?.toFixed(1) || '—'}
+                {driverDeliveries != null ? ` (${driverDeliveries} livraisons)` : ''}
               </Text>
             </View>
           </View>
@@ -126,18 +149,21 @@ export default function TrackOrderScreen() {
         </View>
 
         <View style={styles.actionButtons}>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: Colors.wine[500] }]}>
-            <Phone size={20} color="#FFFFFF" />
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: Colors.blue[500] }]}>
+            <Icon name="Phone" size={20} color="#FFFFFF" />
             <Text style={styles.actionBtnText}>Appeler</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: Colors.green[500] }]}>
-            <MessageCircle size={20} color="#FFFFFF" />
+          <TouchableOpacity
+            style={[styles.actionBtn, { backgroundColor: Colors.green[500] }]}
+            onPress={() => router.push(`/customer/chat/${orderId}`)}
+          >
+            <Icon name="MessageCircle" size={20} color="#FFFFFF" />
             <Text style={styles.actionBtnText}>Message</Text>
           </TouchableOpacity>
         </View>
       </View>
 
-      <View style={[styles.statusCard, { backgroundColor: Colors.wine[500] }]}>
+      <View style={[styles.statusCard, { backgroundColor: Colors.blue[500] }]}>
         <Text style={styles.statusTitle}>Votre livreur est en route</Text>
         <Text style={styles.statusSubtitle}>
           Restez disponible pour récupérer votre commande
@@ -161,7 +187,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: 16,
-    backgroundColor: Colors.wine[500],
+    backgroundColor: Colors.blue[500],
   },
   backButton: {
     width: 40,
@@ -191,7 +217,7 @@ const styles = StyleSheet.create({
     left: '20%',
     right: '20%',
     height: 4,
-    backgroundColor: Colors.wine[500],
+    backgroundColor: Colors.blue[500],
     transform: [{ rotate: '-15deg' }],
     borderRadius: 2,
   },
@@ -267,7 +293,7 @@ const styles = StyleSheet.create({
   driverInitial: {
     fontSize: 24,
     fontWeight: '700',
-    color: Colors.wine[500],
+    color: Colors.blue[500],
   },
   driverDetails: {
     flex: 1,

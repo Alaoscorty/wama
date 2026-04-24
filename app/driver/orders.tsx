@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -7,53 +7,39 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Package, MapPin, Clock } from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Colors } from '@/theme';
-
-const mockDeliveries = [
-  {
-    id: 'DEL001',
-    store: 'Chez Mama',
-    customer: 'Jean Dupont',
-    address: 'Rue des Jardins, Abidjan',
-    amount: 2500,
-    status: 'delivered',
-    date: 'Aujourd\'hui, 14:30',
-  },
-  {
-    id: 'DEL002',
-    store: 'Fashion Hub',
-    customer: 'Marie Koffi',
-    address: 'Cocody, Abidjan',
-    amount: 3200,
-    status: 'delivered',
-    date: 'Aujourd\'hui, 12:15',
-  },
-  {
-    id: 'DEL003',
-    store: 'Pharmacie du Coin',
-    customer: 'Paul Yao',
-    address: 'Plateau, Abidjan',
-    amount: 1800,
-    status: 'delivered',
-    date: 'Hier, 18:45',
-  },
-];
+import { useAuth } from '@/contexts/AuthContext';
+import { useDriverOrders } from '@/hooks';
+import type { Order } from '@/types';
 
 export default function DriverOrders() {
   const { colors } = useTheme();
   const [filter, setFilter] = useState<'all' | 'today' | 'week'>('all');
+  const { user } = useAuth();
+  const { data: driverOrders = [] } = useDriverOrders(user?.id || '');
 
-  const filteredDeliveries = filter === 'all' 
-    ? mockDeliveries 
-    : filter === 'today' 
-      ? mockDeliveries.filter(d => d.date.includes('Aujourd'))
-      : mockDeliveries;
+  const deliveredOrders = useMemo(() => {
+    return driverOrders.filter((o) => o.status === 'delivered');
+  }, [driverOrders]);
 
-  const totalEarnings = filteredDeliveries.reduce((sum, d) => sum + d.amount, 0);
+  const filteredDeliveries = useMemo(() => {
+    if (filter === 'all') return deliveredOrders;
+    const now = Date.now();
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    if (filter === 'today') {
+      return deliveredOrders.filter((o) => (o.updatedAt?.getTime?.() || now) >= startOfToday.getTime());
+    }
+    // week: last 7 days
+    const weekAgo = now - 7 * 24 * 60 * 60 * 1000;
+    return deliveredOrders.filter((o) => (o.updatedAt?.getTime?.() || now) >= weekAgo);
+  }, [deliveredOrders, filter]);
 
-  const renderDelivery = ({ item }: { item: typeof mockDeliveries[0] }) => (
+  const totalEarnings = filteredDeliveries.reduce((sum, o) => sum + (o.deliveryFee || 0), 0);
+
+  const renderDelivery = ({ item }: { item: Order }) => (
     <View style={[styles.deliveryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <View style={styles.deliveryHeader}>
         <Text style={[styles.deliveryId, { color: colors.text }]}>{item.id}</Text>
@@ -64,22 +50,26 @@ export default function DriverOrders() {
 
       <View style={styles.deliveryInfo}>
         <View style={styles.infoRow}>
-          <Package size={16} color={colors.textMuted} />
-          <Text style={[styles.infoText, { color: colors.text }]}>{item.store}</Text>
+          <Icon name="Package" size={16} color={colors.textMuted} />
+          <Text style={[styles.infoText, { color: colors.text }]}>{item.storeId || 'Boutique'}</Text>
         </View>
         <View style={styles.infoRow}>
-          <MapPin size={16} color={colors.textMuted} />
-          <Text style={[styles.infoText, { color: colors.textSecondary }]}>{item.address}</Text>
+          <Icon name="MapPin" size={16} color={colors.textMuted} />
+          <Text style={[styles.infoText, { color: colors.textSecondary }]} numberOfLines={1}>
+            {item.deliveryAddress?.street || 'Adresse'}
+          </Text>
         </View>
         <View style={styles.infoRow}>
-          <Clock size={16} color={colors.textMuted} />
-          <Text style={[styles.infoText, { color: colors.textSecondary }]}>{item.date}</Text>
+          <Icon name="Clock" size={16} color={colors.textMuted} />
+          <Text style={[styles.infoText, { color: colors.textSecondary }]}>
+            {item.updatedAt ? item.updatedAt.toLocaleString('fr-FR') : ''}
+          </Text>
         </View>
       </View>
 
       <View style={styles.deliveryFooter}>
-        <Text style={[styles.earnings, { color: Colors.wine[500] }]}>
-          +{item.amount.toLocaleString()} FCFA
+        <Text style={[styles.earnings, { color: Colors.blue[500] }]}>
+          +{(item.deliveryFee || 0).toLocaleString()} FCFA
         </Text>
       </View>
     </View>
@@ -91,7 +81,7 @@ export default function DriverOrders() {
         <Text style={[styles.title, { color: colors.text }]}>Mes livraisons</Text>
       </View>
 
-      <View style={[styles.summaryCard, { backgroundColor: Colors.wine[500] }]}>
+      <View style={[styles.summaryCard, { backgroundColor: Colors.blue[500] }]}>
         <Text style={styles.summaryLabel}>Gains totaux</Text>
         <Text style={styles.summaryValue}>{totalEarnings.toLocaleString()} FCFA</Text>
         <Text style={styles.summarySubtext}>{filteredDeliveries.length} livraisons</Text>
@@ -104,7 +94,7 @@ export default function DriverOrders() {
             style={[
               styles.filterBtn,
               {
-                backgroundColor: filter === f ? Colors.wine[500] : colors.card,
+                backgroundColor: filter === f ? Colors.blue[500] : colors.card,
                 borderColor: colors.border,
               },
             ]}

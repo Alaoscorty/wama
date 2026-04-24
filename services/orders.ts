@@ -10,11 +10,52 @@ import {
   orderBy,
   serverTimestamp,
   onSnapshot,
+  type QueryConstraint,
+  type Unsubscribe,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import type { Order, OrderStatus, CartItem, CustomRequest } from '@/types';
 
 const ordersCollection = collection(db, 'orders');
+
+const toOrder = (snap: import('firebase/firestore').DocumentSnapshot): Order | null => {
+  if (!snap.exists()) return null;
+  const data: any = snap.data();
+  return {
+    ...data,
+    id: snap.id,
+    createdAt: data.createdAt?.toDate?.() || new Date(),
+    updatedAt: data.updatedAt?.toDate?.() || new Date(),
+    estimatedDeliveryTime: data.estimatedDeliveryTime?.toDate?.() || undefined,
+    actualDeliveryTime: data.actualDeliveryTime?.toDate?.() || undefined,
+  } as Order;
+};
+
+const toOrders = (snapshot: import('firebase/firestore').QuerySnapshot): Order[] => {
+  return snapshot.docs.map((d) => {
+    const data: any = d.data();
+    return {
+      ...data,
+      id: d.id,
+      createdAt: data.createdAt?.toDate?.() || new Date(),
+      updatedAt: data.updatedAt?.toDate?.() || new Date(),
+      estimatedDeliveryTime: data.estimatedDeliveryTime?.toDate?.() || undefined,
+      actualDeliveryTime: data.actualDeliveryTime?.toDate?.() || undefined,
+    } as Order;
+  });
+};
+
+const subscribeOrders = (constraints: QueryConstraint[], cb: (orders: Order[]) => void): Unsubscribe => {
+  const q = query(ordersCollection, ...constraints);
+  return onSnapshot(
+    q,
+    (snap) => cb(toOrders(snap)),
+    (error) => {
+      console.warn('ordersService subscribeOrders error:', error);
+      cb([]);
+    }
+  );
+};
 
 export const ordersService = {
   createOrder: async (
@@ -59,18 +100,7 @@ export const ordersService = {
 
   getOrderById: async (orderId: string): Promise<Order | null> => {
     const orderDoc = await getDoc(doc(db, 'orders', orderId));
-    if (orderDoc.exists()) {
-      const data = orderDoc.data();
-      return {
-        ...data,
-        id: orderDoc.id,
-        createdAt: data.createdAt?.toDate() || new Date(),
-        updatedAt: data.updatedAt?.toDate() || new Date(),
-        estimatedDeliveryTime: data.estimatedDeliveryTime?.toDate() || undefined,
-        actualDeliveryTime: data.actualDeliveryTime?.toDate() || undefined,
-      } as Order;
-    }
-    return null;
+    return toOrder(orderDoc);
   },
 
   getCustomerOrders: async (customerId: string): Promise<Order[]> => {
@@ -80,15 +110,7 @@ export const ordersService = {
       orderBy('createdAt', 'desc')
     );
     const snapshot = await getDocs(q);
-    return snapshot.docs.map((doc) => {
-      const data = doc.data();
-      return {
-        ...data,
-        id: doc.id,
-        createdAt: data.createdAt?.toDate() || new Date(),
-        updatedAt: data.updatedAt?.toDate() || new Date(),
-      };
-    }) as Order[];
+    return toOrders(snapshot);
   },
 
   getMerchantOrders: async (storeId: string): Promise<Order[]> => {
@@ -98,15 +120,7 @@ export const ordersService = {
       orderBy('createdAt', 'desc')
     );
     const snapshot = await getDocs(q);
-    return snapshot.docs.map((doc) => {
-      const data = doc.data();
-      return {
-        ...data,
-        id: doc.id,
-        createdAt: data.createdAt?.toDate() || new Date(),
-        updatedAt: data.updatedAt?.toDate() || new Date(),
-      };
-    }) as Order[];
+    return toOrders(snapshot);
   },
 
   getDriverOrders: async (driverId: string): Promise<Order[]> => {
@@ -116,15 +130,7 @@ export const ordersService = {
       orderBy('createdAt', 'desc')
     );
     const snapshot = await getDocs(q);
-    return snapshot.docs.map((doc) => {
-      const data = doc.data();
-      return {
-        ...data,
-        id: doc.id,
-        createdAt: data.createdAt?.toDate() || new Date(),
-        updatedAt: data.updatedAt?.toDate() || new Date(),
-      };
-    }) as Order[];
+    return toOrders(snapshot);
   },
 
   getAvailableOrdersForDriver: async (): Promise<Order[]> => {
@@ -135,15 +141,7 @@ export const ordersService = {
       orderBy('createdAt', 'desc')
     );
     const snapshot = await getDocs(q);
-    return snapshot.docs.map((doc) => {
-      const data = doc.data();
-      return {
-        ...data,
-        id: doc.id,
-        createdAt: data.createdAt?.toDate() || new Date(),
-        updatedAt: data.updatedAt?.toDate() || new Date(),
-      };
-    }) as Order[];
+    return toOrders(snapshot);
   },
 
   updateOrderStatus: async (orderId: string, status: OrderStatus, driverId?: string): Promise<void> => {
@@ -161,26 +159,44 @@ export const ordersService = {
   },
 
   acceptOrder: async (orderId: string, driverId: string): Promise<void> => {
+    const now = Date.now();
+    // Heuristic: mapTime (~20min) + 15min buffer = 35min
+    const deadline = new Date(now + 35 * 60 * 1000);
     await updateDoc(doc(db, 'orders', orderId), {
       driverId,
-      status: 'picked_up',
+      status: 'accepted',
+      acceptedAt: serverTimestamp(),
+      deliveryDeadlineAt: deadline,
       updatedAt: serverTimestamp(),
-    });
+    } as any);
   },
 
   subscribeToOrder: (orderId: string, callback: (order: Order | null) => void) => {
     return onSnapshot(doc(db, 'orders', orderId), (doc) => {
-      if (doc.exists()) {
-        const data = doc.data();
-        callback({
-          ...data,
-          id: doc.id,
-          createdAt: data.createdAt?.toDate() || new Date(),
-          updatedAt: data.updatedAt?.toDate() || new Date(),
-        } as Order);
-      } else {
-        callback(null);
-      }
+      callback(toOrder(doc as any));
     });
+  },
+
+  subscribeCustomerOrders: (customerId: string, cb: (orders: Order[]) => void): Unsubscribe => {
+    return subscribeOrders([where('customerId', '==', customerId), orderBy('createdAt', 'desc')], cb);
+  },
+
+  subscribeMerchantOrders: (storeId: string, cb: (orders: Order[]) => void): Unsubscribe => {
+    return subscribeOrders([where('storeId', '==', storeId), orderBy('createdAt', 'desc')], cb);
+  },
+
+  subscribeDriverOrders: (driverId: string, cb: (orders: Order[]) => void): Unsubscribe => {
+    return subscribeOrders([where('driverId', '==', driverId), orderBy('createdAt', 'desc')], cb);
+  },
+
+  subscribeAvailableOrdersForDriver: (cb: (orders: Order[]) => void): Unsubscribe => {
+    return subscribeOrders(
+      [
+        where('status', 'in', ['confirmed', 'ready']),
+        where('driverId', '==', null),
+        orderBy('createdAt', 'desc'),
+      ],
+      cb
+    );
   },
 };

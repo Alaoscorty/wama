@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -8,89 +8,71 @@ import {
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Check, X, Package } from 'lucide-react-native';
+import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Colors } from '@/theme';
-import { useRouter } from 'expo-router';
+// import { useRouter } from 'expo-router';
 import type { Order, OrderStatus } from '@/types';
+import { useAuth } from '@/contexts/AuthContext';
+import { ordersService } from '@/services/orders';
 
 const orderStatuses: { key: OrderStatus | 'all'; label: string }[] = [
   { key: 'all', label: 'Tout' },
   { key: 'pending', label: 'Nouveau' },
-  { key: 'preparing', label: 'En prépa' },
+  { key: 'preparing', label: 'En prépation' },
   { key: 'ready', label: 'Prêt' },
-];
-
-const mockOrders: Order[] = [
-  {
-    id: 'ORD001',
-    customerId: 'c1',
-    type: 'classic',
-    status: 'pending',
-    items: [],
-    subtotal: 8500,
-    deliveryFee: 500,
-    serviceFee: 500,
-    discount: 0,
-    total: 9500,
-    paymentMethod: 'mobile_money',
-    paymentStatus: 'paid',
-    deliveryAddress: {
-      id: 'a1',
-      label: 'Maison',
-      street: 'Rue des Jardins',
-      city: 'Abidjan',
-      country: 'Côte d\'Ivoire',
-      latitude: 5.359951,
-      longitude: -4.008256,
-    },
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  },
-  {
-    id: 'ORD002',
-    customerId: 'c2',
-    type: 'classic',
-    status: 'preparing',
-    items: [],
-    subtotal: 12000,
-    deliveryFee: 800,
-    serviceFee: 600,
-    discount: 0,
-    total: 13400,
-    paymentMethod: 'cash_on_delivery',
-    paymentStatus: 'pending',
-    deliveryAddress: {
-      id: 'a2',
-      label: 'Bureau',
-      street: 'Boulevard de la République',
-      city: 'Abidjan',
-      country: 'Côte d\'Ivoire',
-      latitude: 5.36,
-      longitude: -4.008,
-    },
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  },
 ];
 
 const getStatusColor = (status: OrderStatus): string => {
   switch (status) {
-    case 'pending': return Colors.yellow[500];
-    case 'preparing': return Colors.wine[500];
+    case 'pending': return Colors.systemGray[500];
+    case 'preparing': return Colors.blue[500];
     case 'ready': return Colors.green[500];
     default: return Colors.gray[400];
   }
 };
 
 export default function MerchantOrders() {
-  const _router = useRouter();
+  // const router = useRouter();
   const { colors } = useTheme();
+  const { user } = useAuth();
   const [activeStatus, setActiveStatus] = useState<OrderStatus | 'all'>('all');
+  const [orders, setOrders] = useState<Order[]>([]);
 
-  const filteredOrders = activeStatus === 'all'
-    ? mockOrders
-    : mockOrders.filter((order) => order.status === activeStatus);
+  useEffect(() => {
+    if (!user?.id) return;
+    const storeId = user.storeId || user.id;
+    const unsubscribe = ordersService.subscribeMerchantOrders(storeId, setOrders);
+    return unsubscribe;
+  }, [user?.id, user?.storeId]);
+
+  const filteredOrders = useMemo(() => {
+    return activeStatus === 'all' ? orders : orders.filter((o) => o.status === activeStatus);
+  }, [activeStatus, orders]);
+
+  const accept = async (orderId: string) => {
+    try {
+      await ordersService.updateOrderStatus(orderId, 'preparing');
+    } catch (e) {
+      console.warn('Merchant accept order failed:', e);
+    }
+  };
+
+  const reject = async (orderId: string) => {
+    try {
+      await ordersService.updateOrderStatus(orderId, 'cancelled');
+    } catch (e) {
+      console.warn('Merchant reject order failed:', e);
+    }
+  };
+
+  const markReady = async (orderId: string) => {
+    try {
+      await ordersService.updateOrderStatus(orderId, 'ready');
+    } catch (e) {
+      console.warn('Merchant mark ready failed:', e);
+    }
+  };
 
   const renderOrder = ({ item }: { item: Order }) => (
     <View style={[styles.orderCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -116,20 +98,20 @@ export default function MerchantOrders() {
 
       {item.status === 'pending' && (
         <View style={styles.orderActions}>
-          <TouchableOpacity style={[styles.actionBtn, styles.rejectBtn]}>
-            <X size={18} color="#EF4444" />
+          <TouchableOpacity style={[styles.actionBtn, styles.rejectBtn]} onPress={() => reject(item.id)}>
+            <Icon name="X" size={18} color="#EF4444" />
             <Text style={styles.rejectText}>Refuser</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionBtn, styles.acceptBtn]}>
-            <Check size={18} color="#FFFFFF" />
+          <TouchableOpacity style={[styles.actionBtn, styles.acceptBtn]} onPress={() => accept(item.id)}>
+            <Icon name="Check" size={18} color="#FFFFFF" />
             <Text style={styles.acceptText}>Accepter</Text>
           </TouchableOpacity>
         </View>
       )}
 
       {item.status === 'preparing' && (
-        <TouchableOpacity style={[styles.readyBtn, { backgroundColor: Colors.green[500] }]}>
-          <Package size={18} color="#FFFFFF" />
+        <TouchableOpacity style={[styles.readyBtn, { backgroundColor: Colors.green[500] }]} onPress={() => markReady(item.id)}>
+          <Icon name="Package" size={18} color="#FFFFFF" />
           <Text style={styles.readyText}>Marquer prêt</Text>
         </TouchableOpacity>
       )}
@@ -153,7 +135,7 @@ export default function MerchantOrders() {
             style={[
               styles.filterChip,
               {
-                backgroundColor: activeStatus === status.key ? Colors.wine[500] : colors.card,
+                backgroundColor: activeStatus === status.key ? Colors.blue[500] : colors.card,
                 borderColor: colors.border,
               },
             ]}
@@ -270,7 +252,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   acceptBtn: {
-    backgroundColor: Colors.wine[500],
+    backgroundColor: Colors.blue[500],
   },
   acceptText: {
     color: '#FFFFFF',
