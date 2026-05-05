@@ -50,6 +50,7 @@ export default function ProductsScreen() {
     })();
 
     return () => unsubscribe?.();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
   const toggleAvailability = async (productId: string) => {

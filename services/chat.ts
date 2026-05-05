@@ -12,7 +12,11 @@ import {
 import { db } from './firebase';
 import type { ChatMessage } from '@/types';
 
-const messagesCollection = collection(db, 'messages');
+// Lazy init : db peut être null si Firebase n'est pas configuré
+const getMessagesCollection = () => {
+  if (!db) throw new Error('Firebase db not configured');
+  return collection(db, 'messages');
+};
 
 export const chatService = {
   sendMessage: async (
@@ -22,7 +26,7 @@ export const chatService = {
     content: string,
     type: 'text' | 'image' | 'location' = 'text'
   ): Promise<string> => {
-    const docRef = await addDoc(messagesCollection, {
+    const docRef = await addDoc(getMessagesCollection(), {
       orderId,
       senderId,
       senderType,
@@ -36,7 +40,7 @@ export const chatService = {
 
   getMessagesForOrder: async (orderId: string): Promise<ChatMessage[]> => {
     const q = query(
-      messagesCollection,
+      getMessagesCollection(),
       where('orderId', '==', orderId),
       orderBy('createdAt', 'asc')
     );
@@ -53,7 +57,7 @@ export const chatService = {
 
   subscribeToMessages: (orderId: string, callback: (messages: ChatMessage[]) => void) => {
     const q = query(
-      messagesCollection,
+      getMessagesCollection(),
       where('orderId', '==', orderId),
       orderBy('createdAt', 'asc')
     );
@@ -73,7 +77,7 @@ export const chatService = {
 
   markMessagesAsRead: async (orderId: string, userId: string): Promise<void> => {
     const q = query(
-      messagesCollection,
+      getMessagesCollection(),
       where('orderId', '==', orderId),
       where('senderId', '!=', userId),
       where('isRead', '==', false)

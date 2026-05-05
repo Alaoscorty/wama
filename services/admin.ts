@@ -29,26 +29,26 @@ export const adminService = {
     };
 
     const [totalUsersSnap, todayOrdersSnap, stores] = await Promise.all([
-      getCountFromServer(collection(db, 'users')),
+      getCountFromServer(collection(db!, 'users')),
       getCountFromServer(query(
-        collection(db, 'orders'),
+        collection(db!, 'orders'),
         where('createdAt', '>=', new Date().setHours(0,0,0,0))
       )),
       storesService.getAllStores()
     ]);
 
     const [activeDriversSnap, monthWalletSnap, todayWalletSnap] = await Promise.all([
-      getCountFromServer(query(collection(db, 'drivers'), where('isAvailable', '==', true))),
+      getCountFromServer(query(collection(db!, 'drivers'), where('isAvailable', '==', true))),
       getDocs(
         query(
-          collection(db, 'wallets'),
+          collection(db!, 'wallets'),
           where('date', '>=', new Date(new Date().getFullYear(), new Date().getMonth(), 1)),
           where('status', '==', 'completed')
         )
       ),
       getDocs(
         query(
-          collection(db, 'wallets'),
+          collection(db!, 'wallets'),
           where('date', '>=', new Date().setHours(0,0,0,0)),
           where('status', '==', 'completed')
         )
@@ -71,13 +71,14 @@ export const adminService = {
 
   getAllOrders: async () => {
     if (!db) return [];
-    const q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
+    const q = query(collection(db!, 'orders'), orderBy('createdAt', 'desc'));
     const snapshot = await getDocs(q);
     return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   },
 
   subscribeAllOrders: (cb: (orders: Order[]) => void): Unsubscribe => {
-    const q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
+    if (!db) return () => {};
+    const q = query(collection(db!, 'orders'), orderBy('createdAt', 'desc'));
     return onSnapshot(
       q,
       (snap) => {
@@ -114,7 +115,8 @@ export const adminService = {
   },
 
   subscribeAllProducts: (cb: (products: Product[]) => void): Unsubscribe => {
-    const q = query(collection(db, 'products'), orderBy('name', 'asc'));
+    if (!db) return () => {};
+    const q = query(collection(db!, 'products'), orderBy('name', 'asc'));
     return onSnapshot(
       q,
       (snap) => cb(snap.docs.map((d) => ({ ...(d.data() as any), id: d.id } as Product))),

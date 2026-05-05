@@ -27,7 +27,7 @@ export default function MerchantBadges() {
               if (!user?.id) throw new Error('no-user');
               await badgesService.activateBadge(user.id, item.id, { price: item.price, title: item.title });
               Alert.alert('Activer', `${item.title} activé`);
-            } catch (e) {
+            } catch {
               Alert.alert('Erreur', 'Activation impossible');
             }
           }}

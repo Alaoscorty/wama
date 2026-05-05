@@ -138,7 +138,7 @@ export default function ProductDetailsScreen() {
                 {product.name}
               </Text>
               <View style={styles.ratingRow}>
-                <Icon name="Star" size={16} fill={Colors.systemGray[500]} color={Colors.systemGray[500]} />
+                <Icon name="Star" size={16} color={Colors.systemGray[500]} />
                 <Text style={[styles.rating, { color: colors.text }]}>
                   {product.rating}
                 </Text>

@@ -5,20 +5,48 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Colors } from '@/theme';
 import { useRouter } from 'expo-router';
-import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { useAuth } from '@/contexts/AuthContext';
 import { driversService } from '@/services/drivers';
 import { shopsService } from '@/services/shops';
 import type { Store } from '@/types';
 
+// Lazy-load react-native-maps only on native to avoid web crashes
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const MapViewModule = Platform.OS !== 'web' ? require('react-native-maps') : null;
+const MapView = MapViewModule?.default ?? null;
+const Marker = MapViewModule?.Marker ?? null;
+const PROVIDER_GOOGLE = MapViewModule?.PROVIDER_GOOGLE ?? null;
+
 export default function DriverMap() {
+  const { colors } = useTheme();
+
+  if (Platform.OS === 'web') {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <View style={styles.mapPlaceholder}>
+          <View style={styles.mapCenter}>
+            <Icon name="AlertCircle" size={48} color={Colors.blue[500]} />
+            <Text style={[styles.mapText, { color: colors.text, marginTop: 16 }]}>
+              Les cartes ne sont pas disponibles sur web
+            </Text>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return <NativeDriverMap />;
+}
+
+function NativeDriverMap() {
   const router = useRouter();
   const { colors } = useTheme();
   const { user } = useAuth();
@@ -91,7 +119,7 @@ export default function DriverMap() {
             <ActivityIndicator color={Colors.blue[500]} />
             <Text style={[styles.mapText, { color: colors.text }]}>Chargement de la carte...</Text>
           </View>
-        ) : coords ? (
+        ) : coords && MapView ? (
           <MapView
             provider={PROVIDER_GOOGLE}
             style={StyleSheet.absoluteFillObject}

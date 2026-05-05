@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   FlatList,
   TouchableOpacity,
   ScrollView,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icons';
@@ -15,8 +16,6 @@ import { useRouter } from 'expo-router';
 import { ordersApi } from '@/services/api';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Order, OrderStatus } from '@/types';
-import { useEffect } from 'react';
-import { ActivityIndicator } from 'react-native';
 import { ordersService } from '@/services/orders';
 
 const orderStatuses: { key: OrderStatus | 'all'; label: string }[] = [

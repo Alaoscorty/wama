@@ -1,11 +1,6 @@
 import type {
-  Store,
-  Product,
   Order,
-  CartItem,
   CustomRequest,
-  UserRole,
-  OrderStatus,
 } from '@/types';
 
 import { 
@@ -27,7 +22,7 @@ export const customRequestsApi = {
     // Try to use user's saved address if available (no hardcoded address)
     let deliveryAddress: any = null;
     try {
-      const userSnap = await getDoc(doc(db, 'users', customerId));
+      const userSnap = await getDoc(doc(db!, 'users', customerId));
       const userData: any = userSnap.exists() ? userSnap.data() : null;
       deliveryAddress = userData?.address || null;
     } catch (e) {
@@ -71,7 +66,7 @@ export const customRequestsApi = {
         await ordersApi.updateStatus(orderRef.id, 'pending'); // touch updatedAt via existing helper
         // store urls under order customRequest.images (merge)
         const { updateDoc } = await import('firebase/firestore');
-        await updateDoc(doc(db, 'orders', orderRef.id), {
+        await updateDoc(doc(db!, 'orders', orderRef.id), {
           'customRequest.images': urls,
           updatedAt: serverTimestamp(),
         } as any);

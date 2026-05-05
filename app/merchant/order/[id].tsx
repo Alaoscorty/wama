@@ -48,6 +48,7 @@ export default function MerchantOrderDetailsScreen() {
 
   useEffect(() => {
     loadOrder();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const loadOrder = async () => {
@@ -61,7 +62,7 @@ export default function MerchantOrderDetailsScreen() {
     try {
       await ordersApi.updateStatus(id, newStatus);
       loadOrder();
-    } catch (error) {
+} catch {
       Alert.alert('Erreur', 'Impossible de mettre à jour le statut');
     }
   };

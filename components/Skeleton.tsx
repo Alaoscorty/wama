@@ -24,7 +24,7 @@ export function Skeleton({ width = '100%', height = 12, radius = 10, style }: Pr
 
   const baseStyle = useMemo<ViewStyle>(
     () => ({
-      width,
+      width: width as any,
       height,
       borderRadius: radius,
       backgroundColor: '#E5E7EB',

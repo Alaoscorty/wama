@@ -98,13 +98,18 @@ firebase emulators:start --only functions,firestore
 - **Questions de sécurité**: les réponses ne restent pas en clair; elles sont **hachées côté serveur** au premier write de l'utilisateur.
 - **Admin**: les règles utilisent `request.auth.token.admin == true` (custom claims). À activer via Admin SDK pour tes comptes admin.
 
-Pour la gestion de l'upadte d'abord faire l'installation de expo-update ensuite faire 
+Pour la gestion de l'update d'abord faire l'installation de expo-update ensuite faire
+
 ```bash
-eas update:configure 
+eas update:configure
 ```
 
+Ensuite
 
-ensuite
 ```bash
 eas update --channel production --message "entrer un message"
 ```
+Pour finaliser :
+
+firebase deploy --only firestore:rules
+Ctrl+C + npx expo start --clear

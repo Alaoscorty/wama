@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   FlatList,
-  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icons';
@@ -128,7 +127,7 @@ export default function StoreDetailsScreen() {
             
             <View style={styles.ratingRow}>
               <View style={styles.rating}>
-                <Icon name="Star" size={16} fill={Colors.systemGray[500]} color={Colors.systemGray[500]} />
+                <Icon name="Star" size={16} color={Colors.systemGray[500]} />
                 <Text style={styles.ratingText}>{store.rating}</Text>
                 <Text style={styles.reviewCount}>({store.reviewCount} avis)</Text>
               </View>

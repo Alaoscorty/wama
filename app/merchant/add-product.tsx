@@ -145,7 +145,7 @@ export default function AddProductScreen() {
       Alert.alert('Succès', 'Produit ajouté avec succès', [
         { text: 'OK', onPress: () => router.back() },
       ]);
-    } catch (error) {
+    } catch {
       Alert.alert('Erreur', "Impossible d'ajouter le produit");
     } finally {
       setIsSubmitting(false);

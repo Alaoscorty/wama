@@ -13,6 +13,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { Colors } from '@/theme';
 import { ordersApi } from '@/services/firestore';
+import { isToday, format } from 'date-fns';
 
 interface EarningsData {
   today: number;

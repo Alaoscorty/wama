@@ -1,6 +1,6 @@
- import React from 'react';
+import React from 'react';
 import { WebView } from 'react-native-webview';
-import { Modal, ActivityIndicator, View, Text } from 'react-native';
+import { Modal, ActivityIndicator, View, Text, Alert } from 'react-native';
 
 interface PaymentWebViewProps {
   visible: boolean;
@@ -9,15 +9,38 @@ interface PaymentWebViewProps {
   onSuccess: (transactionId: string) => void;
 }
 
+const FEDAPAY_DOMAIN = 'fedapay.com';
+
+function isValidTransactionId(id: string | null): id is string {
+  return !!id && /^[a-zA-Z0-9_-]+$/.test(id);
+}
+
 export default function PaymentWebView({ visible, url, onClose, onSuccess }: PaymentWebViewProps) {
   const handleNavigationStateChange = (navState: any) => {
-    if (navState.url.includes('success')) {
-      const urlObj = new URL(navState.url);
+    const currentUrl = navState.url;
+
+    // 🛡️ Sécurité : vérifier que l'URL provient bien de FedaPay
+    let hostname = '';
+    try {
+      hostname = new URL(currentUrl).hostname;
+    } catch {
+      return; // URL invalide, ignorer
+    }
+
+    if (!hostname || !hostname.includes(FEDAPAY_DOMAIN)) {
+      return; // Ne traiter que les URLs FedaPay
+    }
+
+    if (currentUrl.includes('success')) {
+      const urlObj = new URL(currentUrl);
       const transactionId = urlObj.searchParams.get('transaction_id');
-      if (transactionId) {
+      if (isValidTransactionId(transactionId)) {
         onSuccess(transactionId);
+      } else {
+        Alert.alert('Erreur', 'Transaction invalide détectée.');
+        onClose();
       }
-    } else if (navState.url.includes('cancel')) {
+    } else if (currentUrl.includes('cancel')) {
       onClose();
     }
   };

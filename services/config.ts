@@ -9,7 +9,11 @@ export type AppConfig = {
   updatedAt?: Date;
 };
 
-const REF = doc(db, 'appConfig', 'main');
+// Lazy init : db peut être null si Firebase n'est pas configuré
+const getRef = () => {
+  if (!db) throw new Error('Firebase db not configured');
+  return doc(db, 'appConfig', 'main');
+};
 
 const withDefaults = (raw: any): AppConfig => ({
   commissionRate: typeof raw?.commissionRate === 'number' ? raw.commissionRate : 0.15,
@@ -21,14 +25,20 @@ const withDefaults = (raw: any): AppConfig => ({
 
 export const configService = {
   get: async (): Promise<AppConfig> => {
-    const snap = await getDoc(REF);
+    if (!db) return withDefaults(null);
+    const snap = await getDoc(getRef());
     if (!snap.exists()) return withDefaults(null);
     return withDefaults(snap.data());
   },
 
   subscribe: (cb: (cfg: AppConfig) => void): Unsubscribe => {
+    if (!db) {
+      console.warn('configService.subscribe: db not available');
+      cb(withDefaults(null));
+      return () => {};
+    }
     return onSnapshot(
-      REF,
+      getRef(),
       (snap) => cb(withDefaults(snap.exists() ? snap.data() : null)),
       (e) => {
         console.warn('configService.subscribe error:', e);
@@ -38,8 +48,9 @@ export const configService = {
   },
 
   update: async (updates: Partial<AppConfig>) => {
+    if (!db) throw new Error('Firebase db not configured');
     await setDoc(
-      REF,
+      getRef(),
       {
         ...updates,
         updatedAt: serverTimestamp(),

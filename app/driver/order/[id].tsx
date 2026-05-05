@@ -37,6 +37,7 @@ export default function DriverOrderDetailsScreen() {
 
   useEffect(() => {
     loadOrder();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const loadOrder = async () => {
@@ -53,7 +54,7 @@ export default function DriverOrderDetailsScreen() {
       if (newStatus === 'delivered') {
         Alert.alert('Bravo !', 'Livraison terminée avec succès');
       }
-    } catch (error) {
+    } catch {
       Alert.alert('Erreur', 'Impossible de mettre à jour le statut');
     }
   };

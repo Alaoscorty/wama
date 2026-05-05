@@ -1,4 +1,4 @@
-import { collection, query, where, getDocs, addDoc, updateDoc, orderBy, limit } from 'firebase/firestore';
+import { collection, query, where, getDocs, addDoc, orderBy, limit } from 'firebase/firestore';
 
 import { db } from './firebase';
 import type { WalletTransaction } from '@/types';
@@ -8,7 +8,7 @@ export const walletApi = {
     if (!db) return 0;
     // Query transactions sum (deposit/withdraw/commission) - withdraw
   const q = query(
-      collection(db, 'wallets'),
+      collection(db!, 'wallets'),
       where('userId', '==', userId),
       orderBy('date', 'desc'),
       limit(50)
@@ -25,7 +25,7 @@ export const walletApi = {
   },
   addTransaction: async (tx: Omit<WalletTransaction, 'id'>) => {
     if (!db) return;
-    return await addDoc(collection(db, 'wallets'), {
+    return await addDoc(collection(db!, 'wallets'), {
       ...tx,
       date: new Date(),
       status: 'completed'
@@ -38,7 +38,8 @@ export const walletApi = {
       type: 'withdraw',
       amount,
       method,
-      status: 'pending'
+      status: 'pending',
+      date: new Date()
     });
     // Integrate Stripe/MoMo webhook update status
     return txId;
@@ -49,7 +50,9 @@ export const walletApi = {
       userId,
       type: 'deposit',
       amount,
-      method
+      method,
+      status: 'completed',
+      date: new Date()
     });
   },
   getTransactions: async (userId: string) => {

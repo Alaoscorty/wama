@@ -28,7 +28,7 @@ const SECURITY_QUESTIONS = [
 export default function ForgotPasswordScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { t } = useTranslation();
+  useTranslation();
 
   const [currentStep, setCurrentStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
@@ -60,7 +60,7 @@ export default function ForgotPasswordScreen() {
         useNativeDriver: true,
       }),
     ]).start();
-  }, [currentStep]);
+  }, [currentStep, fadeAnim, slideAnim]);
 
   const handleNext = async () => {
     setError('');
@@ -107,7 +107,8 @@ export default function ForgotPasswordScreen() {
         router.replace('/auth/login');
       }
     } catch (err) {
-      setError('Erreur: ' + err.message);
+      const errorMessage = err instanceof Error ? err.message : 'Une erreur est survenue';
+      setError('Erreur: ' + errorMessage);
     } finally {
       setIsLoading(false);
     }

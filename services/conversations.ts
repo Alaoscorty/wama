@@ -24,7 +24,7 @@ export const conversationsService = {
   ensureForOrder: async (orderId: string, participantIds: string[]): Promise<string> => {
     if (!db) throw new Error('Firebase not configured');
 
-    const convRef = doc(db, 'conversations', orderId) as DocumentReference;
+    const convRef = doc(db!, 'conversations', orderId) as DocumentReference;
     const snap = await getDoc(convRef);
     if (snap.exists()) return snap.id;
 
@@ -38,7 +38,8 @@ export const conversationsService = {
   },
 
   queryByParticipant: (userId: string) => {
-    return query(collection(db, 'conversations'), where('participantIds', 'array-contains', userId));
+    if (!db) throw new Error('Firebase not configured');
+    return query(collection(db!, 'conversations'), where('participantIds', 'array-contains', userId));
   },
 };
 

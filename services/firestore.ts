@@ -1,5 +1,5 @@
 import { 
-  collection, query, where, getDocs, onSnapshot, addDoc, updateDoc, deleteDoc, orderBy, limit, 
+  collection, query, where, getDocs, onSnapshot, addDoc, updateDoc, deleteDoc, orderBy, 
   serverTimestamp, doc, getDoc 
 } from 'firebase/firestore';
 
@@ -68,6 +68,12 @@ export const productsApi = {
     const snapshot = await getDocs(collection(db, 'products'));
     return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
   },
+  getById: async (id: string) => {
+    if (!db) return null;
+    const docSnap = await getDoc(doc(db, 'products', id));
+    if (docSnap.exists()) return { id: docSnap.id, ...docSnap.data() } as Product;
+    return null;
+  },
   getAvailable: async () => {
     if (!db) return [];
     const q = query(
@@ -108,6 +114,12 @@ export const ordersApi = {
     if (!db) return [];
     const snapshot = await getDocs(collection(db, 'orders'));
     return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
+  },
+  getById: async (id: string) => {
+    if (!db) return null;
+    const docSnap = await getDoc(doc(db, 'orders', id));
+    if (docSnap.exists()) return { id: docSnap.id, ...docSnap.data() } as Order;
+    return null;
   },
   getByCustomer: async (customerId: string) => {
     if (!db) return [];
@@ -167,14 +179,6 @@ export const ordersApi = {
     if (!db) return;
     await updateDoc(doc(db, 'orders', id), {
       status,
-      updatedAt: serverTimestamp()
-    });
-  },
-  assignDriver: async (id: string, driverId: string) => {
-    if (!db) return;
-    await updateDoc(doc(db, 'orders', id), {
-      driverId,
-      status: 'accepted',
       updatedAt: serverTimestamp()
     });
   }
@@ -237,4 +241,3 @@ export const analyticsApi = {
     };
   }
 };
-

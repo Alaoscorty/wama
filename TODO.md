@@ -1,23 +1,33 @@
-# OTA Updates Implementation Plan - Progress Tracker
+.la# TODO: Fix Admin Access & Loading Issues
 
+## Priority 1: Create Admin Registration
+- [ ] Create `app/auth/register-admin.tsx` (code → register → auto-login → dashboard)
+- [ ] Test: Enter 'wama716' → create admin@admin.com → dashboard
 
-- [ ] 1. Update app.json configuration
-- [ ] 2. Implement OTA update manager in app/_layout.tsx (check/download/apply)
-- [3] 3. Fix navigation error (router.isReady check + delay auth redirect)
-- [ ] 4. Add forced update modal + font/splash handling
-- [ ] 5. Test OTA flow + cleanup
+## Priority 2: Update Admin Login
+- [ ] Update `app/auth/login-admin.tsx` (email/password after registration)
 
-## Testing
+## Priority 3: Fix Admin Layout
+- [ ] `app/admin/_layout.tsx`: Allow real admin role
 
-- [ ] Run `expo start --dev-client` 
-- [ ] Simulate update with `eas update`
-- [ ] Test forced update (change runtimeVersion)
-- [ ] Verify no nav/font errors
+## Priority 4: General Fixes
+- [ ] Add SafeAreaProvider to `app/_layout.tsx`
+- [ ] Fix AuthContext infinite loading
+- [ ] Null-safe services/admin.ts
 
-## Production
+**Priority 1: Create Admin Registration**
+- [x] Create `app/auth/register-admin.tsx` (code → register → auto-login → dashboard)
+- [ ] Test: Enter 'wama716' → create admin@admin.com → dashboard
 
-- [ ] `eas update:configure`
-- [ ] Publish to channel "production"
+**Priority 2: Update Admin Login**
+- [ ] Update `app/auth/login-admin.tsx` (email/password after registration)
 
-Updated when steps complete.
+**Priority 3: Fix Admin Layout**
+- [x] `app/admin/_layout.tsx`: Allow real admin role
 
+**Priority 4: General Fixes**
+- [ ] Add SafeAreaProvider to `app/_layout.tsx`
+- [ ] Fix AuthContext infinite loading
+- [ ] Null-safe services/admin.ts
+
+**Progress: 1/8**

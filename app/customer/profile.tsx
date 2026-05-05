@@ -11,7 +11,7 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Icon } from '@/components/icons';
+import { Icon, type IconName } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { Colors } from '@/theme';
@@ -20,7 +20,7 @@ import { ordersApi, uploadProfilePhoto } from '@/services/api';
 import { changeLanguage } from '@/translations/i18n';
 import { useTranslation } from 'react-i18next';
 
-const menuItems = [
+const menuItems: { icon: IconName; label: string; route: string }[] = [
   { icon: 'User', label: 'Modifier le profil', route: '/customer/edit-profile' },
   { icon: 'MapPin', label: 'Mes adresses', route: '/customer/addresses' },
   { icon: 'CreditCard', label: 'Moyens de paiement', route: '/customer/payment-methods' },
@@ -57,8 +57,8 @@ export default function ProfileScreen() {
         setOrdersCount(orders.length);
         const ratings = orders.filter(o => o.rating).map(o => o.rating!.rating);
         setAvgRating(ratings.length > 0 ? ratings.reduce((a, b) => a + b, 0) / ratings.length : 0);
-      } catch (error) {
-        console.error('Erreur stats:', error);
+} catch {
+        console.error('Erreur stats');
       }
       setLoadingStats(false);
     };
@@ -72,7 +72,7 @@ export default function ProfileScreen() {
       const photoUrl = await uploadProfilePhoto(user.id);
       await updateUser({ photoUrl });
       Alert.alert('Succès', 'Photo mise à jour');
-    } catch (error) {
+} catch {
       Alert.alert('Erreur', 'Échec upload');
     }
     setUploading(false);

@@ -71,6 +71,16 @@ export default function CustomerHome() {
     return () => unsub();
   }, [selectedCategory]);
 
+  const loadStores = () => {
+    setLoadingStores(true);
+    setError('');
+    const unsub = storesService.subscribeStores(selectedCategory || undefined, (rows) => {
+      setStores(rows);
+      setLoadingStores(false);
+    });
+    return unsub;
+  };
+
   const filteredStores = useMemo(() => {
     const q = debouncedQuery;
     if (!q) return stores;

@@ -8,6 +8,8 @@ import {
   Switch,
   Alert,
   TextInput,
+  Image,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icons';
@@ -17,11 +19,9 @@ import { Colors } from '@/theme';
 import { useRouter } from 'expo-router';
 import { storesApi, ordersApi } from '@/services/api';
 import { uploadProfilePhoto } from '@/services/upload';
-import { Image } from 'react-native';
 import { db } from '@/services/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
-import * as ImagePicker from 'expo-image-picker';
-import { ActivityIndicator } from 'react-native';
+import type { OpeningHours } from '@/types';
 
 export default function MerchantProfile() {
   const router = useRouter();
@@ -44,8 +44,9 @@ export default function MerchantProfile() {
     const unsubscribe = onSnapshot(doc(db!, 'shops', storeId), (docSnap) => {
       setLoading(false);
       if (docSnap.exists()) {
-        setStore(docSnap.data());
-        setIsOpen(docSnap.data()?.isOpen || true);
+        const data = docSnap.data();
+        setStore(data);
+        setIsOpen(data?.isOpen ?? true);
       }
     });
     return unsubscribe;
@@ -58,8 +59,8 @@ export default function MerchantProfile() {
       try {
         const storeOrders = await ordersApi.getByStore(user.storeId || user.id);
         setOrdersCount(storeOrders.length);
-      } catch (error) {
-        console.error('Erreur chargement commandes:', error);
+      } catch {
+        console.error('Erreur chargement commandes');
       }
     };
     loadOrders();
@@ -72,7 +73,7 @@ export default function MerchantProfile() {
       const photoUrl = await uploadProfilePhoto(user.id);
       await updateUser({ photoUrl });
       Alert.alert('Succès', 'Photo mise à jour');
-    } catch (error) {
+    } catch {
       Alert.alert('Erreur', 'Échec upload photo');
     }
     setUploading(false);
@@ -82,7 +83,7 @@ export default function MerchantProfile() {
     if (!store || loading) return;
     try {
       await storesApi.update(store.id, { isOpen: !isOpen });
-    } catch (error) {
+    } catch {
       Alert.alert('Erreur', 'Impossible de changer statut boutique');
     }
   };
@@ -152,8 +153,12 @@ export default function MerchantProfile() {
             <View style={styles.infoItem}>
               <Icon name="Clock" size={20} color={Colors.blue[500]} />
               <Text style={[styles.infoText, { color: colors.text }]}>
-                {store?.openingHours ? Object.entries(store.openingHours)[0]?.[1]?.open + ' - ' + Object.entries(store.openingHours)[0]?.[1]?.close : 'Horaires non définis'}
-
+                {store?.openingHours
+                  ? (() => {
+                      const hours = Object.entries(store.openingHours as OpeningHours)[0]?.[1];
+                      return hours ? `${hours.open} - ${hours.close}` : 'Horaires non définis';
+                    })()
+                  : 'Horaires non définis'}
               </Text>
             </View>
             <View style={styles.infoItem}>

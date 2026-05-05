@@ -8,17 +8,18 @@ import type { Notification } from '@/types';
 export const notificationsApi = {
   send: async (notification: Omit<Notification, 'id' | 'createdAt'>) => {
     if (!db) return;
-    return await addDoc(collection(db, 'notifications'), {
+    return await addDoc(collection(db!, 'notifications'), {
       ...notification,
       createdAt: new Date()
     });
   },
   sendGlobal: async (title: string, body: string, type: 'order' | 'promo' | 'system' | 'chat') => {
     // Mock all users, real → FCM topics
+    if (!db) return;
     const batchSize = 100;
     // Query users limit batchSize
     const q = query(
-      collection(db, 'users'),
+      collection(db!, 'users'),
       limit(batchSize)
     );
     const snapshot = await getDocs(q);
@@ -35,7 +36,7 @@ export const notificationsApi = {
   getForUser: async (userId: string, limitNum = 20) => {
     if (!db) return [];
     const q = query(
-      collection(db, 'notifications'),
+      collection(db!, 'notifications'),
       where('userId', '==', userId),
       orderBy('createdAt', 'desc'),
       limit(limitNum)
@@ -46,7 +47,7 @@ export const notificationsApi = {
   realTime: (userId: string, callback: (notifs: Notification[]) => void) => {
     if (!db) return;
     const q = query(
-      collection(db, 'notifications'),
+      collection(db!, 'notifications'),
       where('userId', '==', userId),
       orderBy('createdAt', 'desc'),
       limit(50)
@@ -58,11 +59,11 @@ export const notificationsApi = {
   },
   markAsRead: async (notifId: string) => {
     if (!db) return;
-    await updateDoc(doc(db, 'notifications', notifId), { isRead: true });
+    await updateDoc(doc(db!, 'notifications', notifId), { isRead: true });
   },
   delete: async (notifId: string) => {
     if (!db) return;
-    await deleteDoc(doc(db, 'notifications', notifId));
+    await deleteDoc(doc(db!, 'notifications', notifId));
   }
 };
 

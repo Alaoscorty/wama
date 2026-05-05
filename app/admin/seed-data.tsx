@@ -42,7 +42,7 @@ export default function SeedData() {
         setProgress(`Boutique ${i + 1}/10`);
       }
       Alert.alert('Succès', '10 boutiques créées !');
-    } catch (error) {
+    } catch {
       Alert.alert('Erreur', 'Erreur création boutiques');
     } finally {
       setLoading(false);
@@ -64,7 +64,7 @@ export default function SeedData() {
         setProgress(`Commande ${i + 1}/50`);
       }
       Alert.alert('Succès', '50 commandes créées !');
-    } catch (error) {
+    } catch {
       Alert.alert('Erreur', 'Erreur création commandes');
     } finally {
       setLoading(false);

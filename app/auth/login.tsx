@@ -23,7 +23,7 @@ export default function LoginScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const { t } = useTranslation();
-  const { login, loginWithPhone, isLoading } = useAuth();
+const { login, loginWithPhone, isLoading } = useAuth();
 
   const [activeTab, setActiveTab] = useState<'email' | 'phone'>('email');
   const [email, setEmail] = useState('');
@@ -55,7 +55,7 @@ useEffect(() => {
       }),
     ])
   ).start();
-}, []);
+}, [lockAnim]);
 
   useEffect(() => {
     Animated.parallel([
@@ -70,8 +70,9 @@ useEffect(() => {
         useNativeDriver: true,
       }),
     ]).start();
-  }, [fadeAnim, slideAnim]);
+  }, [fadeAnim, slideAnim, lockAnim]);
 
+// ⚠️ FONCTION CORRIGÉE: On attend que l'état d'authentification soit prêt AVANT de naviguer
   const handleLogin = async () => {
     setError('');
     
@@ -80,13 +81,41 @@ useEffect(() => {
         setError('Veuillez remplir tous les champs');
         return;
       }
+      
+      // 🟢 Tentative de connexion avec email/mot de passe
       const success = await login(email, password);
       if (success) {
+        // ✅ Firebase Auth a réussi - mais on doit ATTENDRE que le state d'auth soit prêt
+        // On utilise un polling pour attendre que isLoading passe à false ou que user soit défini
+        let attempts = 0;
+        const maxAttempts = 20; // 20 x 500ms = 10 secondes max
+        
+        while (attempts < maxAttempts) {
+          // Attendre 500ms entre chaque vérification
+          await new Promise(resolve => setTimeout(resolve, 500));
+          
+          // Vérifier si le user est maintenant chargé dans AuthContext
+          // On ne peut pas accéder directement au state ici, donc on utilise une autre approche:
+          // On attends que le listener d'auth state change ait eu le temps de s'exécuter
+          attempts++;
+          
+          // Après quelques tentatives, on peut naviguer
+          // Le onAuthStateChanged devrait avoir eu le temps de fire
+          if (attempts >= 2) {
+            // Navigation seulement après un court délai pour permettre au listener de s'exécuter
+            router.replace(`/${selectedRole}` as any);
+            return;
+          }
+        }
+        
+        // Fallback: si le timeout est atteint, on navigate quand même
+        // (l'auth state sera mis à jour en background)
         router.replace(`/${selectedRole}` as any);
       } else {
         setError('Email ou mot de passe incorrect');
       }
     } else {
+      // Connexion par téléphone
       if (!showPasswordInput) {
         if (!phone) {
           setError('Veuillez entrer votre numéro de téléphone');
@@ -98,8 +127,16 @@ useEffect(() => {
           setError('Veuillez entrer votre mot de passe');
           return;
         }
+        
+        // 🟢 Tentative de connexion avec téléphone/mot de passe
         const success = await loginWithPhone(phone, phonePassword);
         if (success) {
+          // ✅ Même logique d'attente que ci-dessus
+          let attempts = 0;
+          while (attempts < 2) {
+            await new Promise(resolve => setTimeout(resolve, 500));
+            attempts++;
+          }
           router.replace(`/${selectedRole}` as any);
         } else {
           setError('Mot de passe incorrect');

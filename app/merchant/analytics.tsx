@@ -12,14 +12,14 @@ import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { Colors } from '@/theme';
-import { ordersApi, productsApi } from '@/services/firestore';
+import { ordersApi } from '@/services/firestore';
 
 interface MerchantStats {
   totalRevenue: number;
   ordersCount: number;
   customersCount: number;
   averageRating: number;
-  weeklySales: Array<{ day: string; value: number }>;
+  weeklySales: { day: string; value: number }[];
   averageBasket: number;
   itemsSold: number;
   conversionRate: string;
@@ -42,7 +42,6 @@ export default function AnalyticsScreen() {
     const unsubscribeOrders = ordersApi.realTime((orders) => {
       const storeOrders = orders.filter((o: any) => o.storeId === user.id);
       const storeCustomers = new Set(storeOrders.map((o: any) => o.customerId));
-      const deliveredOrders = storeOrders.filter((o: any) => o.status === 'delivered');
       
       const today = new Date();
       const weekStart = new Date(today);
@@ -62,7 +61,6 @@ export default function AnalyticsScreen() {
       });
 
       const totalRevenue = storeOrders.reduce((sum: number, o: any) => sum + o.total, 0);
-      const maxWeekly = Math.max(...stats!.weeklySales.map((d) => d.value), 1);
       const averageBasket = totalRevenue / storeOrders.length || 0;
       const itemsSold = storeOrders.reduce((sum: number, o: any) => sum + o.items.reduce((s: number, i: any) => s + i.quantity, 0), 0);
       const conversionRate = ((storeOrders.length / Array.from(storeCustomers).length) * 100).toFixed(0) + '%';
@@ -79,9 +77,9 @@ export default function AnalyticsScreen() {
       });
 
       setLoading(false);
-    });
+});
 
-    return () => unsubscribeOrders();
+    return () => unsubscribeOrders?.();
   }, [user?.id]);
 
   if (loading) {

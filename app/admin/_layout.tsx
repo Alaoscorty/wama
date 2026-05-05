@@ -8,8 +8,8 @@ export default function AdminLayout() {
   const { colors } = useTheme();
   const { user, isAuthenticated } = useAuth();
 
-  if (!isAuthenticated || !user || user.role !== 'admin') {
-    return <Redirect href="/auth/login" />;
+  if (!isAuthenticated || (!user || user.role !== 'admin')) {
+    return <Redirect href="/auth/login-admin" />;
   }
 
   return (

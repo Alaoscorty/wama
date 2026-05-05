@@ -1,9 +1,12 @@
 import * as ImagePicker from 'expo-image-picker';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from './firebase';
-import type { User } from '@/types';
+import { Platform } from 'react-native';
 
 const uploadImageFromUri = async (path: string, uri: string): Promise<string> => {
+  if (!storage) {
+    throw new Error('Firebase storage not configured');
+  }
   const response = await fetch(uri);
   const blob = await response.blob();
   const photoRef = ref(storage, path);
@@ -12,6 +15,10 @@ const uploadImageFromUri = async (path: string, uri: string): Promise<string> =>
 };
 
 export const uploadProfilePhoto = async (userId: string): Promise<string> => {
+  if (Platform.OS === 'web') {
+    throw new Error('Image upload not supported on web platform');
+  }
+  
   const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (status !== 'granted') {
     throw new Error('Permission refusée');
@@ -33,6 +40,10 @@ export const uploadProfilePhoto = async (userId: string): Promise<string> => {
 };
 
 export const uploadProductPhoto = async (productId: string): Promise<string> => {
+  if (Platform.OS === 'web') {
+    throw new Error('Image upload not supported on web platform');
+  }
+  
   const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (status !== 'granted') {
     throw new Error('Permission refusée');
@@ -64,4 +75,3 @@ export const uploadCustomRequestPhotoFromUri = async (
 ): Promise<string> => {
   return await uploadImageFromUri(`customRequests/${orderId}/${index}.jpg`, uri);
 };
-

@@ -1,8 +1,8 @@
 import * as crypto from 'node:crypto';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
-import { onDocumentWritten } from 'firebase-functions/v2/firestore';
-import { onDocumentCreated } from 'firebase-functions/v2/firestore';
+import { onDocumentWritten, onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { onUserCreated } from 'firebase-functions/v2/auth';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
@@ -28,6 +28,125 @@ function hashAnswers(answers: string[], salt: string): string[] {
 function nowMillis(): number {
   return Date.now();
 }
+
+function chunkArray<T>(array: T[], chunkSize: number): T[][] {
+  const result: T[][] = [];
+  for (let i = 0; i < array.length; i += chunkSize) {
+    result.push(array.slice(i, i + chunkSize));
+  }
+  return result;
+}
+
+async function sendExpoPushMessages(messages: Array<Record<string, unknown>>): Promise<string[]> {
+  if (messages.length === 0) return [];
+
+  const response = await fetch('https://exp.host/--/api/v2/push/send', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(messages),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => 'unknown error');
+    console.warn('Expo push send failed:', response.status, errorText);
+    return [];
+  }
+
+  const body = await response.json().catch(() => []);
+  const invalidTokens: string[] = [];
+
+  if (Array.isArray(body)) {
+    body.forEach((ticket: any, index: number) => {
+      if (ticket.status === 'error') {
+        const token = messages[index]?.to;
+        if (typeof token === 'string') {
+          invalidTokens.push(token);
+        }
+        console.warn('Expo push ticket error:', ticket);
+      }
+    });
+  }
+
+  return invalidTokens;
+}
+
+export const createUserDocumentOnAuth = onUserCreated(
+  {
+    region: 'europe-west1',
+  },
+  async (event) => {
+    const user = event.data;
+    if (!user?.uid) return;
+
+    const userRef = adminDb.collection('users').doc(user.uid);
+    await userRef.set(
+      {
+        email: user.email ?? '',
+        phone: user.phoneNumber ?? '',
+        name: user.displayName ?? '',
+        role: 'customer',
+        isVerified: user.emailVerified ?? false,
+        photoUrl: user.photoURL ?? null,
+        notificationTokens: [],
+        hasSecurityQuestions: false,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+  }
+);
+
+export const sendPushNotificationOnNotificationCreated = onDocumentCreated(
+  {
+    document: 'notifications/{notificationId}',
+    region: 'europe-west1',
+  },
+  async (event) => {
+    const snap = event.data;
+    if (!snap?.exists) return;
+    const notification = snap.data() as any;
+    const userId = notification.userId;
+    if (typeof userId !== 'string') return;
+
+    const title = notification.title;
+    const body = notification.body;
+    if (typeof title !== 'string' || typeof body !== 'string') return;
+
+    const userSnap = await adminDb.collection('users').doc(userId).get();
+    if (!userSnap.exists) return;
+
+    const userData = userSnap.data() as any;
+    const tokens = Array.isArray(userData?.notificationTokens)
+      ? userData.notificationTokens.filter((token: unknown) => typeof token === 'string')
+      : [];
+
+    if (tokens.length === 0) return;
+
+    const messages = tokens.map((token: string) => ({
+      to: token,
+      title,
+      body,
+      data: notification.data ?? {},
+      sound: 'default',
+      priority: 'high',
+    }));
+
+    const invalidTokens: string[] = [];
+    for (const chunk of chunkArray(messages, 100)) {
+      invalidTokens.push(...(await sendExpoPushMessages(chunk)));
+    }
+
+    if (invalidTokens.length > 0) {
+      await adminDb.collection('users').doc(userId).update({
+        notificationTokens: FieldValue.arrayRemove(...invalidTokens),
+      });
+    }
+  }
+);
 
 export const hashSecurityAnswersOnUserWrite = onDocumentWritten(
   {

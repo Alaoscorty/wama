@@ -1,0 +1,82 @@
+# ✅ TODO - Correction Crash APK après Splash Screen (TERMINÉ)
+
+## Causes identifiées et corrigées
+
+### 1. Crash immédiat à l'import des modules Firebase (`db` est `null`)
+
+Plusieurs fichiers appelaient `collection(db, ...)` ou `doc(db, ...)` **au niveau du module** (en dehors de toute fonction). Quand Firebase n'est pas configuré, `db` vaut `null`, et Firestore lance une exception **dès l'import du fichier**, ce qui fait planter l'app avant même qu'elle ne s'affiche.
+
+**Fichiers corrigés :**
+
+- ✅ `services/config.ts` → `getRef()` lazy + garde `if (!db)`
+- ✅ `services/stores.ts` → `getStoresCollection()` et `getProductsCollection()` lazy
+- ✅ `services/orders.ts` → `getOrdersCollection()` lazy
+- ✅ `services/chat.ts` → `getMessagesCollection()` lazy
+
+### 2. `checkAppVersion()` sans `try/catch` dans le `_layout.tsx` racine
+
+Dans `app/_layout.tsx`, le `useEffect` de démarrage appelait `checkAppVersion()` sans protection. Si cette fonction échouait, l'exception n'était pas rattrapée et `SplashScreen.hideAsync()` n'était jamais appelée.
+
+**Fichier corrigé :**
+
+- ✅ `app/_layout.tsx` → `try/catch/finally` pour garantir que `SplashScreen.hideAsync()` s'exécute toujours
+
+### 3. Variables d'environnement Firebase manquantes dans `eas.json`
+
+Votre `eas.json` ne définissait **aucune** variable `EXPO_PUBLIC_FIREBASE_*`. Dans l'APK de production, `process.env.EXPO_PUBLIC_FIREBASE_API_KEY` était `undefined`, Firebase ne se configurait pas, et `db` était `null`.
+
+**Fichier corrigé :**
+
+- ✅ `eas.json` → Ajout des variables d'environnement Firebase (avec placeholders `YOUR_FIREBASE_*`)
+
+### 4. Conflit entre deux SDK Firebase
+
+Vous aviez à la fois :
+
+- Le SDK JS : `firebase` (v12.11.0)
+- Le SDK natif : `@react-native-firebase/app`, `@react-native-firebase/auth`, `@react-native-firebase/firestore` (v23.8.8)
+
+Et dans `app.json`, les plugins `@react-native-firebase/app` et `@react-native-firebase/auth` étaient activés. Comme **tout votre code** utilise le SDK JS (`firebase/*`), le SDK natif était inutile et provoquait des conflits d'initialisation sur Android.
+
+**Fichiers corrigés :**
+
+- ✅ `package.json` → Suppression des packages `@react-native-firebase/*`
+- ✅ `app.json` → Suppression des plugins `@react-native-firebase/*`
+
+---
+
+## 🔧 Prochaines étapes à faire manuellement
+
+### 1. Remplacer les placeholders Firebase dans `eas.json`
+
+Ouvrez `eas.json` et remplacez `YOUR_FIREBASE_API_KEY`, `YOUR_FIREBASE_AUTH_DOMAIN`, etc. par vos vraies valeurs de configuration Firebase.
+
+### 2. Nettoyer et réinstaller les dépendances
+
+```bash
+# Supprimer le lockfile et node_modules
+rm -rf node_modules package-lock.json
+
+# Réinstaller
+npm install
+```
+
+### 3. Reconstruire l'APK
+
+```bash
+npx eas build --platform android --profile production
+```
+
+---
+
+## Fichiers modifiés (9)
+
+1. `services/config.ts`
+2. `services/checkVersion.ts`
+3. `services/stores.ts`
+4. `services/orders.ts`
+5. `services/chat.ts`
+6. `app/_layout.tsx`
+7. `package.json`
+8. `app.json`
+9. `eas.json`

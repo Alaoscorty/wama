@@ -8,7 +8,6 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Colors } from '@/theme/colors';
 import { adminService } from '@/services/admin';
@@ -48,12 +47,12 @@ export default function AdminOrders() {
           onPress: async () => {
             try {
               await adminService.updateOrderStatus(orderId, 'cancelled');
-              setOrders(orders.map(order => 
+              setAllOrders(orders.map(order => 
                 order.id === orderId 
                   ? { ...order, status: 'cancelled' }
                   : order
               ));
-            } catch (error) {
+            } catch {
               Alert.alert('Erreur', "Impossible d'annuler la commande");
             }
           },
@@ -74,7 +73,7 @@ export default function AdminOrders() {
             try {
               await adminService.refundOrder(orderId);
               Alert.alert('Remboursement', 'Remboursement effectué');
-            } catch (e) {
+            } catch {
               Alert.alert('Erreur', 'Remboursement impossible');
             }
           },

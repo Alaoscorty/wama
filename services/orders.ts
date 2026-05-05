@@ -16,7 +16,15 @@ import {
 import { db } from './firebase';
 import type { Order, OrderStatus, CartItem, CustomRequest } from '@/types';
 
-const ordersCollection = collection(db, 'orders');
+// Lazy init avec message d'erreur explicite pour debug
+const getOrdersCollection = () => {
+  if (!db) {
+    throw new Error(
+      'Firebase db not configured. Vérifiez les variables EXPO_PUBLIC_FIREBASE_* dans .env ou eas.json'
+    );
+  }
+  return collection(db, 'orders');
+};
 
 const toOrder = (snap: import('firebase/firestore').DocumentSnapshot): Order | null => {
   if (!snap.exists()) return null;
@@ -46,7 +54,7 @@ const toOrders = (snapshot: import('firebase/firestore').QuerySnapshot): Order[]
 };
 
 const subscribeOrders = (constraints: QueryConstraint[], cb: (orders: Order[]) => void): Unsubscribe => {
-  const q = query(ordersCollection, ...constraints);
+  const q = query(getOrdersCollection(), ...constraints);
   return onSnapshot(
     q,
     (snap) => cb(toOrders(snap)),
@@ -94,18 +102,19 @@ export const ordersService = {
       updatedAt: serverTimestamp(),
     };
 
-    const docRef = await addDoc(ordersCollection, orderData);
+    const docRef = await addDoc(getOrdersCollection(), orderData);
     return docRef.id;
   },
 
   getOrderById: async (orderId: string): Promise<Order | null> => {
+    if (!db) return null;
     const orderDoc = await getDoc(doc(db, 'orders', orderId));
     return toOrder(orderDoc);
   },
 
   getCustomerOrders: async (customerId: string): Promise<Order[]> => {
     const q = query(
-      ordersCollection,
+      getOrdersCollection(),
       where('customerId', '==', customerId),
       orderBy('createdAt', 'desc')
     );
@@ -115,7 +124,7 @@ export const ordersService = {
 
   getMerchantOrders: async (storeId: string): Promise<Order[]> => {
     const q = query(
-      ordersCollection,
+      getOrdersCollection(),
       where('storeId', '==', storeId),
       orderBy('createdAt', 'desc')
     );
@@ -125,7 +134,7 @@ export const ordersService = {
 
   getDriverOrders: async (driverId: string): Promise<Order[]> => {
     const q = query(
-      ordersCollection,
+      getOrdersCollection(),
       where('driverId', '==', driverId),
       orderBy('createdAt', 'desc')
     );
@@ -135,7 +144,7 @@ export const ordersService = {
 
   getAvailableOrdersForDriver: async (): Promise<Order[]> => {
     const q = query(
-      ordersCollection,
+      getOrdersCollection(),
       where('status', 'in', ['confirmed', 'ready']),
       where('driverId', '==', null),
       orderBy('createdAt', 'desc')
@@ -145,6 +154,7 @@ export const ordersService = {
   },
 
   updateOrderStatus: async (orderId: string, status: OrderStatus, driverId?: string): Promise<void> => {
+    if (!db) throw new Error('Firebase db not configured');
     const updates: any = { status, updatedAt: serverTimestamp() };
     
     if (driverId) {
@@ -159,6 +169,7 @@ export const ordersService = {
   },
 
   acceptOrder: async (orderId: string, driverId: string): Promise<void> => {
+    if (!db) throw new Error('Firebase db not configured');
     const now = Date.now();
     // Heuristic: mapTime (~20min) + 15min buffer = 35min
     const deadline = new Date(now + 35 * 60 * 1000);
@@ -172,6 +183,11 @@ export const ordersService = {
   },
 
   subscribeToOrder: (orderId: string, callback: (order: Order | null) => void) => {
+    if (!db) {
+      console.warn('ordersService.subscribeToOrder: db not available');
+      callback(null);
+      return () => {};
+    }
     return onSnapshot(doc(db, 'orders', orderId), (doc) => {
       callback(toOrder(doc as any));
     });

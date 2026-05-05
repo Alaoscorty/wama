@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { BlurView, type BlurTint } from 'expo-blur';
 import { useTheme } from '@/contexts/ThemeContext';
 import type { Theme } from '@/theme';
 
@@ -38,7 +38,7 @@ export function IOSCard({ children, style, blur = false }: IOSCardProps) {
     return (
       <BlurView
         intensity={isDark ? 20 : 10}
-        tint={colors.blurTint}
+        tint={colors.blurTint as BlurTint}
         style={{ borderRadius: colors.cardRadius || 14 }}
       >
         {content}

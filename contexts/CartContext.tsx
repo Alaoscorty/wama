@@ -101,10 +101,16 @@ export const [CartContext, useCart] = createContextHook(() => {
 
   const updateQuantity = useCallback((itemId: string, quantity: number) => {
     setState((prev) => {
+      // Validate quantity
       if (quantity <= 0) {
         const newItems = prev.items.filter((item) => item.id !== itemId);
         void saveCart(newItems);
         return { ...prev, items: newItems };
+      }
+      
+      // Max quantity limit (prevent abuse)
+      if (quantity > 100) {
+        quantity = 100;
       }
 
       const newItems = prev.items.map((item) =>

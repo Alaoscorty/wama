@@ -11,7 +11,8 @@ import type { Driver, Location } from '@/types';
 
 export const driversService = {
   getDriverProfile: async (userId: string): Promise<Driver | null> => {
-    const driverDoc = await getDoc(doc(db, 'drivers', userId));
+    if (!db) return null;
+    const driverDoc = await getDoc(doc(db!, 'drivers', userId));
     if (driverDoc.exists()) {
       return { ...driverDoc.data(), id: driverDoc.id } as Driver;
     }
@@ -19,7 +20,8 @@ export const driversService = {
   },
 
   createDriverProfile: async (userId: string, driverData: Partial<Driver>): Promise<void> => {
-    await setDoc(doc(db, 'drivers', userId), {
+    if (!db) return;
+    await setDoc(doc(db!, 'drivers', userId), {
       ...driverData,
       userId,
       isAvailable: false,
@@ -31,21 +33,24 @@ export const driversService = {
   },
 
   updateDriverAvailability: async (userId: string, isAvailable: boolean): Promise<void> => {
-    await updateDoc(doc(db, 'drivers', userId), {
+    if (!db) return;
+    await updateDoc(doc(db!, 'drivers', userId), {
       isAvailable,
       updatedAt: serverTimestamp(),
     });
   },
 
   updateDriverLocation: async (userId: string, location: Location): Promise<void> => {
-    await updateDoc(doc(db, 'drivers', userId), {
+    if (!db) return;
+    await updateDoc(doc(db!, 'drivers', userId), {
       currentLocation: location,
       lastLocationUpdate: serverTimestamp(),
     });
   },
 
   updateDriverEarnings: async (userId: string, amount: number): Promise<void> => {
-    const driverRef = doc(db, 'drivers', userId);
+    if (!db) return;
+    const driverRef = doc(db!, 'drivers', userId);
     const driverDoc = await getDoc(driverRef);
     
     if (driverDoc.exists()) {
@@ -61,7 +66,8 @@ export const driversService = {
   },
 
   subscribeToDriver: (userId: string, callback: (driver: Driver | null) => void) => {
-    return onSnapshot(doc(db, 'drivers', userId), (doc) => {
+    if (!db) return () => {};
+    return onSnapshot(doc(db!, 'drivers', userId), (doc) => {
       if (doc.exists()) {
         callback({ ...doc.data(), id: doc.id } as Driver);
       } else {

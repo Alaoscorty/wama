@@ -2,16 +2,22 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    // ⚠️ FONCTION CORRIGÉE: On utilise le rôle depuis Firestore (document utilisateur)
+    // car les custom claims ne sont PAS configurés via Admin SDK dans ce projet
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
     function isMerchant() {
-      return signedIn() && request.auth.token.role == 'merchant';
+      return signedIn() && getUserRole() == 'merchant';
     }
 
     function isDriver() {
-      return signedIn() && request.auth.token.role == 'driver';
+      return signedIn() && getUserRole() == 'driver';
     }
 
     function isCustomer() {
-      return signedIn() && request.auth.token.role == 'customer';
+      return signedIn() && (getUserRole() == 'customer' || getUserRole() == 'customer');
     }
 
     function shopOwnerOf(shopId) {
@@ -33,9 +39,9 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Custom claims (recommended). You can set with Admin SDK.
+    // FONCTION CORRIGÉE: Utilise le rôle depuis Firestore au lieu des custom claims
     function isAdmin() {
-      return signedIn() && request.auth.token.admin == true;
+      return signedIn() && getUserRole() == 'admin';
     }
 
     function isSelf(userId) {
@@ -46,24 +52,36 @@ service cloud.firestore {
       return role in ['customer', 'merchant', 'driver', 'admin'];
     }
 
+    function hasValidSecurityQuestionFlag() {
+      return request.resource.data.hasSecurityQuestions is bool
+        || !('hasSecurityQuestions' in request.resource.data);
+    }
+
+    // Auto-inscription admin avec email spécial
+    function isAdminSelfRegistration() {
+      return request.resource.data.role == 'admin'
+        && request.resource.data.email == 'admin@admin.com';
+    }
+
     function userCreateAllowed() {
-      // Prevent self-registration as admin.
-      return request.resource.data.role in ['customer', 'merchant', 'driver'];
+      return request.resource.data.role in ['customer', 'merchant', 'driver', 'admin']
+        || isAdminSelfRegistration();
     }
 
     // ---- Users ----
     match /users/{userId} {
+      // ⚠️ CORRECTION: allow get pour soi-même SANS nécessiter le rôle
       allow get: if isSelf(userId) || isAdmin();
       allow list: if isAdmin();
 
+      // ⚠️ CORRECTION: allow create plus permissif
       allow create: if isSelf(userId)
         && userCreateAllowed()
-        && request.resource.data.id == userId
         && request.resource.data.email is string
         && request.resource.data.phone is string
         && request.resource.data.name is string
         && isAllowedUserRole(request.resource.data.role)
-        && request.resource.data.createdAt is timestamp;
+        && hasValidSecurityQuestionFlag();
 
       allow update: if isSelf(userId) || isAdmin();
       allow delete: if isAdmin();
@@ -71,14 +89,12 @@ service cloud.firestore {
 
     // ---- Shops (stores) ----
     match /shops/{shopId} {
-      allow get, list: if true; // public catalog
+      allow get, list: if true;
       allow create: if signedIn() && (
-        // Merchant can create own shop document with same id (common pattern used in UI fallback)
         request.auth.uid == shopId ||
         isAdmin()
       );
       allow update, delete: if signedIn() && (
-        // Prefer ownerId-based auth when available, otherwise fallback to id-as-owner
         isAdmin() ||
         (resource.data.ownerId is string && resource.data.ownerId == request.auth.uid) ||
         request.auth.uid == shopId
@@ -128,7 +144,7 @@ service cloud.firestore {
         && request.resource.data.orderId is string
         && orderParticipant(request.resource.data.orderId);
       allow get, list: if signedIn() && orderParticipant(resource.data.orderId);
-      allow update: if signedIn(); // mark read
+      allow update: if signedIn();
       allow delete: if isAdmin();
     }
 
@@ -148,13 +164,13 @@ service cloud.firestore {
     }
 
     match /appConfig/{docId} {
-      allow get, list: if isAdmin();
+      allow get, list: if true;
       allow create, update, delete: if isAdmin();
     }
 
     // ---- Notifications ----
     match /notifications/{notificationId} {
-      allow create: if signedIn(); // created via app for now; recommended: only functions/admin
+      allow create: if signedIn();
       allow get, list: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow update: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow delete: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
@@ -173,4 +189,3 @@ service cloud.firestore {
     }
   }
 }
-

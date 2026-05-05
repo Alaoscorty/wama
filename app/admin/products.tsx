@@ -60,7 +60,7 @@ export default function AdminProducts() {
             try {
               await adminService.deleteProduct(productId);
               setProducts(products.filter(p => p.id !== productId));
-            } catch (error) {
+            } catch {
               Alert.alert('Erreur', 'Impossible de supprimer le produit');
             }
           },

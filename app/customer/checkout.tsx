@@ -7,6 +7,8 @@ import {
   TouchableOpacity,
   TextInput,
   Alert,
+  Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icons';
@@ -14,11 +16,13 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { useCart } from '@/contexts/CartContext';
 import { Colors } from '@/theme';
 import { useRouter } from 'expo-router';
-import { ordersApi } from '@/services/api';
+import { ordersService } from '@/services/orders';
 import { useAuth } from '@/contexts/AuthContext';
+import { fedaPayService, useFedaPayCheckout } from '@/services/fedapay';
 import type { PaymentMethod } from '@/types';
+import type { IconName } from '@/components/icons';
 
-const paymentMethods: { key: PaymentMethod; label: string; icon: string }[] = [
+const paymentMethods: { key: PaymentMethod; label: string; icon: IconName }[] = [
 { key: 'mobile_money', label: 'Mobile Money', icon: 'Wallet' },
 { key: 'cash_on_delivery', label: 'Paiement à la livraison', icon: 'Tag' },
 { key: 'card', label: 'Carte bancaire', icon: 'Wallet' },
@@ -57,54 +61,54 @@ export default function CheckoutScreen() {
   };
 
   const handlePlaceOrder = async (paymentConfirmed = false, transactionId?: string) => {
-    if (!deliveryAddress) {
+    if (!items || items.length === 0) {
+      Alert.alert('Erreur', 'Votre panier est vide');
+      return;
+    }
+    
+    if (!deliveryAddress || deliveryAddress.trim().length === 0) {
       Alert.alert('Erreur', 'Veuillez entrer une adresse de livraison');
       return;
     }
 
     if (selectedPayment !== 'cash_on_delivery' && !paymentConfirmed) {
-      // Init FedaPay
-      const transaction: FedaPayTransaction = {
-        amount: total,
-        currency: 'XOF',
-        customer: {
-          email: user?.email || 'client@example.com',
-          firstname: user?.name?.split(' ')[0] || 'Client',
-          lastname: user?.name?.split(' ').slice(1).join(' ') || 'Anonyme',
-        },
-        description: 'Commande Wama Delivery',
-        reference: 'ORD' + Date.now(),
-        callback_url: 'wama://payment/callback',
-        items: items.map(item => ({
-          name: item.product.name,
-          quantity: item.quantity,
-          unit_price: item.product.price,
-        })),
-      };
-
-      setPaymentUrl(fedaPayService.createCheckoutUrl(transaction));
-      setShowPaymentWebview(true);
+      // Init FedaPay checkout
+      try {
+        const transaction = {
+          id: 'ORD' + Date.now(),
+          amount: Math.round(total),
+          currency: 'XOF',
+          customer: {
+            email: user?.email || 'client@example.com',
+            firstname: user?.name?.split(' ')[0] || 'Client',
+            lastname: user?.name?.split(' ').slice(1).join(' ') || 'Anonyme',
+          },
+          description: 'Commande Wama Delivery',
+          reference: 'ORD' + Date.now(),
+          callback_url: 'wama://payment/callback',
+          items: items.map(item => ({
+            name: item.product.name,
+            quantity: item.quantity,
+            unit_price: Math.round(item.product.price),
+          })),
+        };
+        const paymentUrl = fedaPayService.createCheckoutUrl(transaction);
+        setPaymentUrl(paymentUrl);
+        setShowPaymentWebview(true);
+      } catch (error) {
+        console.error('Payment initialization error:', error);
+        Alert.alert('Erreur', 'Impossible d\'initialiser le paiement');
+      }
       return;
     }
 
     setIsSubmitting(true);
     try {
       const firstItem = items[0];
-      await ordersApi.create({
-        customerId: user?.id || 'guest',
-        storeId: firstItem?.product.storeId,
-        type: 'classic',
-        status: 'pending',
-        items: items,
-        subtotal,
-        deliveryFee,
-        serviceFee,
-        discount: 0,
-        total,
-        paymentMethod: selectedPayment,
-        paymentStatus: paymentConfirmed ? 'paid' : selectedPayment === 'cash_on_delivery' ? 'pending' : 'pending',
-        paymentReference: transactionId,
-        deliveryAddress: {
+      const orderId = await ordersService.createOrder(
+        user?.id || 'guest',
+        items,
+        {
           id: 'addr_' + Date.now(),
           label: 'Livraison',
           street: deliveryAddress,
@@ -113,8 +117,13 @@ export default function CheckoutScreen() {
           latitude: 5.36,
           longitude: -4.008,
         },
-        notes: '',
-      });
+        selectedPayment,
+        firstItem?.product.storeId
+      );
+
+      if (!orderId) {
+        throw new Error('Order creation failed');
+      }
 
       clearCart();
       Alert.alert(
@@ -122,7 +131,8 @@ export default function CheckoutScreen() {
         'Votre commande a été passée avec succès.',
         [{ text: 'OK', onPress: () => router.replace('/customer/orders') }]
       );
-    } catch {
+    } catch (error) {
+      console.error('Order placement error:', error);
       Alert.alert('Erreur', 'Impossible de passer la commande. Veuillez réessayer.');
     } finally {
       setIsSubmitting(false);
@@ -133,7 +143,7 @@ export default function CheckoutScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-<Icon name="ArrowLeft" size={24} color={colors.text} />
+          <Icon name="ArrowLeft" size={24} color={colors.text} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.text }]}>
           Validation de la commande
@@ -147,7 +157,7 @@ export default function CheckoutScreen() {
       >
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.sectionHeader}>
-<Icon name="MapPin" size={20} color={Colors.blue[500]} />
+            <Icon name="MapPin" size={20} color={Colors.blue[500]} />
             <Text style={[styles.sectionTitle, { color: colors.text }]}>
               Adresse de livraison
             </Text>
@@ -168,13 +178,13 @@ export default function CheckoutScreen() {
 
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.sectionHeader}>
-<Icon name="Wallet" size={20} color={Colors.blue[500]} />
+            <Icon name="Wallet" size={20} color={Colors.blue[500]} />
             <Text style={[styles.sectionTitle, { color: colors.text }]}>
               Mode de paiement
             </Text>
           </View>
           {paymentMethods.map((method) => {
-const iconName = method.icon;
+            const iconName = method.icon;
             const isSelected = selectedPayment === method.key;
             return (
               <TouchableOpacity
@@ -192,7 +202,7 @@ const iconName = method.icon;
                       { backgroundColor: isSelected ? Colors.blue[500] : colors.input },
                     ]}
                   >
-<Icon name={iconName} size={20} color={isSelected ? '#FFFFFF' : colors.textMuted} />
+                    <Icon name={iconName} size={20} color={isSelected ? '#FFFFFF' : colors.textMuted} />
                   </View>
                   <Text
                     style={[
@@ -212,7 +222,7 @@ const iconName = method.icon;
                     },
                   ]}
                 >
-{isSelected && <Icon name="Check" size={14} color="#FFFFFF" />}
+                  {isSelected && <Icon name="Check" size={14} color="#FFFFFF" />}
                 </View>
               </TouchableOpacity>
             );
@@ -221,7 +231,7 @@ const iconName = method.icon;
 
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.sectionHeader}>
-<Icon name="Tag" size={20} color={Colors.blue[500]} />
+            <Icon name="Tag" size={20} color={Colors.blue[500]} />
             <Text style={[styles.sectionTitle, { color: colors.text }]}>
               Code promo
             </Text>
@@ -304,13 +314,13 @@ const iconName = method.icon;
             styles.placeOrderButton,
             { backgroundColor: isSubmitting ? colors.textMuted : Colors.blue[500] },
           ]}
-          onPress={handlePlaceOrder}
+          onPress={() => handlePlaceOrder()}
           disabled={isSubmitting}
         >
           <Text style={styles.placeOrderText}>
             {isSubmitting ? 'Traitement...' : 'Commander'}
           </Text>
-<Icon name="ChevronRight" size={20} color="#FFFFFF" />
+          <Icon name="ChevronRight" size={20} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
     </SafeAreaView>

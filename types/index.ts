@@ -24,6 +24,7 @@ export interface User {
   isVerified: boolean;
   balance?: number;
   currency?: 'FCFA';
+  notificationTokens?: string[];
   securityQuestions?: string[];
   securityAnswers?: string[];
 }
@@ -176,11 +177,11 @@ export interface FedaPayTransaction {
   description: string;
   reference: string;
   callback_url: string;
-  items?: Array<{
+  items?: {
     name: string;
     quantity: number;
     unit_price: number;
-  }>;
+  }[];
 }
 
 export interface Rating {

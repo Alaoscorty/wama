@@ -24,26 +24,6 @@ const statusSteps: { status: OrderStatus; label: string }[] = [
   { status: 'delivered', label: 'Livrée' },
 ];
 
-const getStatusColor = (status: OrderStatus): string => {
-  switch (status) {
-    case 'pending':
-      return Colors.systemGray[500];
-    case 'confirmed':
-    case 'preparing':
-    case 'ready':
-      return Colors.blue[400];
-    case 'picked_up':
-    case 'in_delivery':
-      return Colors.blue[500];
-    case 'delivered':
-      return Colors.green[500];
-    case 'cancelled':
-      return '#EF4444';
-    default:
-      return Colors.green[400];
-  }
-};
-
 export default function OrderDetailsScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -53,6 +33,7 @@ export default function OrderDetailsScreen() {
 
   useEffect(() => {
     loadOrder();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const loadOrder = async () => {

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 
-type IconName = 
+export type IconName = 
   | 'Home' | 'Package' | 'ShoppingBag' | 'BarChart3' | 'User' | 'MapPin' | 'Wallet' | 'Search'
   | 'ClipboardList' | 'Mail' | 'Lock' | 'Phone' | 'Eye' | 'EyeOff' | 'ArrowLeft' | 'Store' 
   | 'Truck' | 'Minus' | 'Plus' | 'Trash2' | 'ArrowRight' | 'Check' | 'X' | 'Star' 
@@ -9,7 +9,9 @@ type IconName =
   | 'ChevronRight' | 'Info' | 'Circle' | 'Edit2' | 'Edit' | 'HelpCircle' | 'AlertCircle'
   | 'Camera' | 'Send' | 'Heart' | 'Share2' | 'LogOut' | 'Moon' | 'Globe' | 'Award' | 'Power' 
   | 'TrendingUp' | 'TrendingDown' | 'DollarSign' | 'Users' 
-  | 'Sparkles' | 'Database';
+  | 'Sparkles' | 'Database'
+  | 'ShoppingCart' | 'Smartphone' | 'Pill' | 'Utensils' | 'Shirt' | 'ChefHat'
+  | 'CreditCard' | 'Bell' | 'FileText';
 
 const iconMap: Record<IconName, any> = {
   Home: 'home-outline',
@@ -28,7 +30,8 @@ const iconMap: Record<IconName, any> = {
   EyeOff: 'eye-off-outline',
   ArrowLeft: 'arrow-back-outline',
   Store: 'storefront-outline',
-  Truck: 'truck-outline',
+  // ✅ Fix warning Ionicons : 'truck-outline' → 'car-outline' valide
+  Truck: 'car-outline',
   Minus: 'remove-outline',
   Plus: 'add-outline',
   Trash2: 'trash-outline',
@@ -69,6 +72,10 @@ const iconMap: Record<IconName, any> = {
   Shirt: 'shirt-outline',
   Sparkles: 'sparkles-outline',
   Database: 'server-outline',
+  ChefHat: 'restaurant-outline',
+  CreditCard: 'card-outline',
+  Bell: 'notifications-outline',
+  FileText: 'document-text-outline',
 };
 
 interface IconProps {
@@ -83,4 +90,3 @@ export function Icon({ name, size = 24, color = '#000' }: IconProps) {
 }
 
 export default Icon;
-

@@ -2,40 +2,39 @@
   "expo": {
     "name": "wama",
     "slug": "marketplace",
-    "version": "1.0.0",
+    "version": "2.1.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
-    "scheme": "rork-app",
+    "icon": "./assets/images/logoo.png",
+    "scheme": "wama-app",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+
     "splash": {
       "image": "./assets/images/logo2.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
+
     "ios": {
       "supportsTablet": false,
-      "config": {
-        "googleMapsApiKey": "${EXPO_PUBLIC_GOOGLE_MAPS_API_KEY}"
-      },
       "runtimeVersion": {
         "policy": "appVersion"
+      },
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "L'application a besoin d'accéder à votre localisation pour afficher les magasins et driver près de vous.",
+        "NSCameraUsageDescription": "L'application a besoin d'accéder à la caméra pour la communication vidéo.",
+        "NSPhotoLibraryUsageDescription": "L'application a besoin d'accéder à vos photos pour envoyer des images.",
+        "UIBackgroundModes": ["remote-notification"]
       }
     },
+
     "android": {
+      "package": "com.alaoscorty.wama",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/logoo.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "com.alaoscorty.marketplace",
       "permissions": [
-        "android.permission.INTERNET",
-        "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.CAMERA",
-        "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.POST_NOTIFICATIONS",
         "android.permission.INTERNET",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
@@ -45,16 +44,18 @@
         "android.permission.POST_NOTIFICATIONS"
       ],
       "googleServicesFile": "./google-services.json",
+      "runtimeVersion": "2.1.0",
       "config": {
         "googleMaps": {
           "apiKey": "${EXPO_PUBLIC_GOOGLE_MAPS_API_KEY}"
         }
-      },
-      "runtimeVersion": "1.0.0"
+      }
     },
+
     "web": {
       "favicon": "./assets/images/logoo.png"
     },
+
     "plugins": [
       [
         "expo-router",
@@ -62,15 +63,30 @@
           "origin": "https://github.com/Alaoscorty/"
         }
       ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
       "expo-font",
       "expo-web-browser",
       "expo-localization",
-      "@react-native-firebase/app",
-      "@react-native-firebase/auth"
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/logoo.png",
+          "color": "#ffffff"
+        }
+      ]
     ],
+
     "experiments": {
       "typedRoutes": true
     },
+
     "extra": {
       "router": {
         "origin": "https://github.com/Alaoscorty/"
@@ -79,6 +95,7 @@
         "projectId": "3c165d0c-aedd-4067-aefb-eefb722723e0"
       }
     },
+
     "updates": {
       "url": "https://u.expo.dev/3c165d0c-aedd-4067-aefb-eefb722723e0"
     }

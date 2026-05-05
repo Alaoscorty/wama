@@ -5,3 +5,6 @@ Chat: structurer conversations + permissions + UI wiring si certains boutons “
 Sécurité rules: durcir par rôle/ownership sans casser (actuellement permissif sur certains collections).
 Nettoyage warnings importants: deps useEffect, imports dupliqués (app/_layout.tsx), listeners.
 Dis-moi juste si tu veux une Maps Google Maps (clé API) ou si tu préfères une Maps “sans clé” (OpenStreetMap via WebView) — je peux implémenter l’une des deux en gardant le design actuel.
+
+pour le déploiement irebase roles:   firebase deploy --only firestore:rules
+pour l'apk , eas build -p android --profile preview

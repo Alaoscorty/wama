@@ -6,70 +6,119 @@ import {
   TextInput,
   TouchableOpacity,
   SafeAreaView,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Icon } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { Colors } from '@/theme';
+
+// Email fixe pour admin
+const ADMIN_EMAIL = 'admin@admin.com';
 
 export default function AdminLogin() {
   const router = useRouter();
   const { colors } = useTheme();
-  const [code, setCode] = useState('');
-  const [isValid, setIsValid] = useState(false);
+  const { login } = useAuth();
+  const [email] = useState(ADMIN_EMAIL);
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = () => {
-    if (code === 'wama716') {
-      router.push('/admin');
-    } else {
-      alert('Code admin incorrect');
+  const handleLogin = async () => {
+    if (!password.trim()) {
+      setError('Veuillez entrer le mot de passe');
+      return;
     }
+
+    setLoading(true);
+    setError('');
+
+    try {
+      const success = await login(email, password);
+      if (success) {
+        router.replace('/admin');
+      } else {
+        setError('Mot de passe incorrect');
+      }
+    } catch (err: any) {
+      console.error('Admin login error:', err);
+      setError(err.message || 'Erreur de connexion');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const goToRegister = () => {
+    router.push('/auth/register-admin');
   };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
-        <Icon name="Wallet" size={64} color={Colors.blue[500]} />
-        <Text style={[styles.title, { color: colors.text }]}>Accès Admin</Text>
+        <Icon name="Lock" size={64} color={Colors.blue[500]} />
+        <Text style={[styles.title, { color: colors.text }]}>Connexion Admin</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-          Entrez le code d&#39;accès administrateur
+          Entrez votre mot de passe administrateur
         </Text>
       </View>
 
-      <View style={[styles.codeContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <TextInput
-          style={[styles.codeInput, { color: colors.text, backgroundColor: colors.input }]}
-          value={code}
-          onChangeText={(text) => {
-            setCode(text);
-            setIsValid(text === 'wama716');
-          }}
-          placeholder="Code admin"
-          placeholderTextColor={colors.textMuted}
-          maxLength={8}
-          autoCapitalize="characters"
-          secureTextEntry
-        />
-        {isValid && (
-          <Icon name="Check" size={24} color={Colors.green[500]} />
-        )}
+      <View style={[styles.inputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Icon name="Mail" size={20} color={colors.textMuted} />
+        <Text style={[styles.emailText, { color: colors.text }]}>{email}</Text>
       </View>
+
+      <View style={[styles.inputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Icon name="Lock" size={20} color={colors.textMuted} />
+        <TextInput
+          style={[styles.input, { color: colors.text }]}
+          value={password}
+          onChangeText={setPassword}
+          placeholder="Mot de passe"
+          placeholderTextColor={colors.textMuted}
+          secureTextEntry={!showPassword}
+          autoCapitalize="none"
+        />
+        <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+          <Icon
+            name={showPassword ? "EyeOff" : "Eye"}
+            size={20}
+            color={colors.textMuted}
+          />
+        </TouchableOpacity>
+      </View>
+
+      {error ? (
+        <Text style={styles.errorText}>{error}</Text>
+      ) : null}
 
       <TouchableOpacity
         style={[
           styles.submitButton,
           {
-            backgroundColor: isValid ? Colors.green[500] : Colors.gray[400],
+            backgroundColor: password.length > 0 ? Colors.blue[500] : Colors.gray[400],
           },
         ]}
-        onPress={handleSubmit}
-        disabled={!isValid}
+        onPress={handleLogin}
+        disabled={password.length === 0 || loading}
       >
-        <Text style={styles.submitButtonText}>Accéder au dashboard</Text>
+        {loading ? (
+          <ActivityIndicator color="#FFFFFF" />
+        ) : (
+          <Text style={styles.submitButtonText}>Se connecter</Text>
+        )}
+      </TouchableOpacity>
+
+      <TouchableOpacity style={styles.registerButton} onPress={goToRegister}>
+        <Text style={[styles.registerText, { color: colors.primary }]}>
+          Créer compte admin
+        </Text>
       </TouchableOpacity>
 
       <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Text style={[styles.backText, { color: colors.primary }]}>Retour</Text>
+        <Text style={[styles.backText, { color: colors.primary }]}>← Retour</Text>
       </TouchableOpacity>
     </SafeAreaView>
   );
@@ -95,7 +144,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 22,
   },
-  codeContainer: {
+  inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 16,
@@ -103,14 +152,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: 12,
   },
-  codeInput: {
+  emailText: {
     flex: 1,
-    fontSize: 18,
-    fontWeight: '600',
-    paddingVertical: 16,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    textAlign: 'center',
+    fontSize: 16,
+    fontWeight: '500',
+  },
+  input: {
+    flex: 1,
+    fontSize: 16,
+    paddingVertical: 0,
   },
   submitButton: {
     paddingVertical: 18,
@@ -122,6 +172,14 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '700',
   },
+  registerButton: {
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  registerText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
   backButton: {
     alignItems: 'center',
   },
@@ -129,5 +187,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
+  errorText: {
+    color: '#EF4444',
+    textAlign: 'center',
+    fontSize: 14,
+    fontWeight: '500',
+  },
 });
-
